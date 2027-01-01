@@ -127,7 +127,10 @@ private fun runBatch(args: List<String>) {
             "strategy,research_level,demand_volatility,runs,player_bankruptcies," +
                 "player_bankruptcy_rate,median_player_cash,median_industry_cash," +
                 "average_active_companies,average_entrants,average_bankruptcies," +
-                "average_market_events,average_unsold_inventory,average_player_forecast_error_rate"
+                "average_market_events,average_unsold_inventory,average_player_forecast_error_rate," +
+                "average_potential_buyers,average_market_purchase_budget," +
+                "average_player_model_age_quarters,average_player_model_refresh_count," +
+                "average_player_specialization_experience_years"
         )
         result.scenarios.forEach { row ->
             appendLine(
@@ -145,7 +148,12 @@ private fun runBatch(args: List<String>) {
                     row.averageBankruptcies,
                     row.averageMarketEvents,
                     row.averageUnsoldInventory,
-                    row.averagePlayerForecastErrorRate
+                    row.averagePlayerForecastErrorRate,
+                    row.averagePotentialBuyers,
+                    row.averageMarketPurchaseBudget,
+                    row.averagePlayerModelAgeQuarters,
+                    row.averagePlayerModelRefreshCount,
+                    row.averagePlayerSpecializationExperienceYears
                 ).joinToString(",")
             )
         }
@@ -176,7 +184,9 @@ private fun runBatch(args: List<String>) {
                 "vol=${formatNumber(row.demandVolatility)} " +
                 "cash=${formatMoney(row.medianPlayerCash)} " +
                 "bankrupt=${formatNumber(row.playerBankruptcyRate * 100)}% " +
-                "forecastMAPE=${formatNumber(row.averagePlayerForecastErrorRate * 100)}%"
+                "forecastMAPE=${formatNumber(row.averagePlayerForecastErrorRate * 100)}% " +
+                "refreshes=${formatNumber(row.averagePlayerModelRefreshCount)} " +
+                "segmentExperience=${formatNumber(row.averagePlayerSpecializationExperienceYears)}y"
         )
     }
 }

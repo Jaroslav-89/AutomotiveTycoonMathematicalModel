@@ -72,6 +72,8 @@ class SimulationEngineTest {
         )
 
         assertTrue(result.history.map { it.purchasingPowerIndex }.distinct().size > 1)
+        assertTrue(result.history.map { it.marketSizeIndex }.distinct().size > 1)
+        assertTrue(result.history.map { it.totalPotentialBuyers }.distinct().size > 1)
         val economyWeights = result.history.map { quarter ->
             quarter.segments.first { it.segment == MarketSegment.ECONOMY }.preferenceWeight
         }
@@ -180,6 +182,59 @@ class SimulationEngineTest {
             result.playerBankrupt,
             "A company with low reserves should not survive indefinitely when demand cannot cover fixed costs."
         )
+    }
+
+
+    @Test
+    fun `market reports potential buyers affordable demand and segment budgets separately`() {
+        val result = SimulationEngine().run(
+            SimulationConfig(
+                years = 8,
+                demandVolatility = 0.30,
+                blackSwanProbabilityPerYear = 0.0,
+                randomSeed = 3401L
+            )
+        )
+
+        assertTrue(result.history.all { it.totalPotentialBuyers >= it.totalDemand })
+        assertTrue(result.history.all { it.totalPurchaseBudget > 0.0 })
+        assertTrue(result.history.all { snapshot ->
+            snapshot.segments.all { segment ->
+                segment.potentialBuyers >= segment.demand &&
+                    segment.averageBuyerBudget > 0.0 &&
+                    segment.totalPurchaseBudget > 0.0 &&
+                    segment.affordabilityIndex in 0.08..1.0
+            }
+        })
+        assertTrue(
+            result.history.last().segments.map { it.averageBuyerBudget }.distinct().size > 1,
+            "The five segments should have distinct customer budget levels."
+        )
+    }
+
+    @Test
+    fun `long-lived manufacturers refresh models and build segment experience`() {
+        val result = SimulationEngine().run(
+            SimulationConfig(
+                years = 12,
+                startingCompanies = 2,
+                baseQuarterlyDemand = 300_000,
+                demandVolatility = 0.10,
+                annualEntryProbability = 0.0,
+                blackSwanProbabilityPerYear = 0.0,
+                playerStrategy = StrategyProfile.PREMIUM,
+                playerResearchLevel = MarketResearchLevel.NONE,
+                startingPlayerCash = 500_000_000.0,
+                randomSeed = 2407L
+            )
+        )
+
+        val playerQuarters = result.history.flatMap { it.companies }
+            .filter { it.isPlayer && it.isActive }
+        assertTrue(playerQuarters.any { it.modelRefreshExpense > 0.0 })
+        assertTrue((result.playerFinal?.modelRefreshCount ?: 0) > 0)
+        assertTrue((result.playerFinal?.specializationExperienceYears ?: 0.0) > 1.0)
+        assertTrue(playerQuarters.all { it.modelAttractiveness in 0.48..1.0 })
     }
 
     @Test

@@ -48,7 +48,12 @@ data class BatchScenarioSummary(
     val averageBankruptcies: Double,
     val averageMarketEvents: Double,
     val averageUnsoldInventory: Double,
-    val averagePlayerForecastErrorRate: Double
+    val averagePlayerForecastErrorRate: Double,
+    val averagePotentialBuyers: Double,
+    val averageMarketPurchaseBudget: Double,
+    val averagePlayerModelAgeQuarters: Double,
+    val averagePlayerModelRefreshCount: Double,
+    val averagePlayerSpecializationExperienceYears: Double
 )
 
 data class BatchExperimentResult(
@@ -108,7 +113,17 @@ class BatchSimulationRunner(
                                         company.actualDemand
                                 }
                             errors.average().takeIf { it.isFinite() } ?: 1.0
-                        }.average()
+                        }.average(),
+                        averagePotentialBuyers = finalSnapshots
+                            .map { it.totalPotentialBuyers.toDouble() }.average(),
+                        averageMarketPurchaseBudget = finalSnapshots
+                            .map { it.totalPurchaseBudget }.average(),
+                        averagePlayerModelAgeQuarters = results
+                            .map { it.playerFinal?.modelAgeQuarters?.toDouble() ?: 0.0 }.average(),
+                        averagePlayerModelRefreshCount = results
+                            .map { it.playerFinal?.modelRefreshCount?.toDouble() ?: 0.0 }.average(),
+                        averagePlayerSpecializationExperienceYears = results
+                            .map { it.playerFinal?.specializationExperienceYears ?: 0.0 }.average()
                     )
                 }
             }

@@ -49,6 +49,7 @@ import com.jaroapps.automotivetycoon.sim.SimulationConfig
 import com.jaroapps.automotivetycoon.sim.SimulationEngine
 import com.jaroapps.automotivetycoon.sim.MarketResearchLevel
 import com.jaroapps.automotivetycoon.sim.SimulationResult
+import com.jaroapps.automotivetycoon.sim.QuarterSnapshot
 import com.jaroapps.automotivetycoon.sim.StrategyProfile
 import java.util.Locale
 
@@ -322,6 +323,19 @@ private fun ResultsSection(result: SimulationResult) {
             MetricCard("Ошибка прогноза", "${(playerForecastError * 100).toInt()}%", Modifier.weight(1f))
             MetricCard("Запасы отрасли", formatUnits(lastQuarter?.industryInventory ?: 0L), Modifier.weight(1f))
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricCard(
+                "Обновления модели",
+                (player?.modelRefreshCount ?: 0).toString(),
+                Modifier.weight(1f)
+            )
+            MetricCard(
+                "Опыт сегмента",
+                "${String.format(Locale.US, "%.1f", player?.specializationExperienceYears ?: 0.0)} лет",
+                Modifier.weight(1f)
+            )
+        }
+        lastQuarter?.let { MarketEconomySection(it) }
 
         Card {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -392,6 +406,60 @@ private fun ResultsSection(result: SimulationResult) {
             fontSize = 12.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+
+@Composable
+private fun MarketEconomySection(snapshot: QuarterSnapshot) {
+    Card {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Покупатели и бюджеты рынка", fontWeight = FontWeight.SemiBold)
+            Text(
+                "Потенциальные покупатели: ${formatUnits(snapshot.totalPotentialBuyers.toLong())} · " +
+                    "готовы покупать по текущим ценам: ${formatUnits(snapshot.totalDemand.toLong())}",
+                fontSize = 13.sp
+            )
+            Text(
+                "Совокупный бюджет потенциальных покупателей: ${formatMoney(snapshot.totalPurchaseBudget)}",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                "Цикл числа покупателей: ${(snapshot.marketSizeIndex * 100).toInt()}% · " +
+                    "индекс бюджета на человека: ${(snapshot.purchasingPowerIndex * 100).toInt()}%",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            snapshot.segments.forEach { segment ->
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            segment.segment.title,
+                            modifier = Modifier.weight(1f),
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp
+                        )
+                        Text(
+                            "${(segment.affordabilityIndex * 100).toInt()}% доступности",
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Text(
+                        "${formatUnits(segment.potentialBuyers.toLong())} потенциальных → " +
+                            "${formatUnits(segment.demand.toLong())} покупателей · бюджет " +
+                            "${formatMoney(segment.averageBuyerBudget)} на человека " +
+                            "(${formatMoney(segment.totalPurchaseBudget)} всего)",
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }
 

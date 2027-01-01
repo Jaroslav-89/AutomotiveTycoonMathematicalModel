@@ -86,3 +86,33 @@ CLI batch mode accepts an optional final output filename. CI maintains two separ
 - `batch-summary-100y.csv`: 100-year persistence matrix across all six strategies, four research levels, one medium volatility level and three seeds (72 runs).
 
 Both use ten starting companies and market-event probability 0.30 per year. The matrices are research tools; their numeric outputs should not be treated as final balance targets.
+
+
+## Buyer economy, affordability and product lifecycle — prototype 0.6
+
+The quarterly market now keeps separate state for:
+- marketSizeIndex: a smooth, noisy multi-year cycle of potential buyer volume, independent from purchasing power;
+- segment preference weights: a normalized changing split of the potential buyer pool;
+- one buyer-budget index per segment, multiplied by the common household purchasing-power index;
+- segment average buyer budget and aggregate purchase budget of potential buyers;
+- segment affordability multiplier and effective demand at current market offer prices. The affordability multiplier uses a logistic distribution approximation: the average buyer budget is the centre of a heterogeneous buyer-budget distribution, not a universal hard cutoff.
+
+The engine allocates potential buyers first. It then estimates each segment's capacity-weighted average offer price and applies MarketEconomy's affordability multiplier. Effective demand is the number of potential buyers still willing/able to purchase at the current price level. If a segment has no active offer, its potential buyer pool and unmet opportunity are preserved.
+
+QuarterSnapshot exposes the market-size index, total potential buyers and aggregate purchase budget. SegmentQuarterResult exposes potential buyers, average buyer budget, aggregate budget and affordability. The Simulation Lab displays these metrics by segment.
+
+MarketEconomy contains deterministic, testable formulas for:
+- segment affordability using exponential price elasticity;
+- age-based model attractiveness, with a lower bound;
+- specialist maturity with diminishing and bounded returns;
+- effective product quality and production-cost ratio from segment experience.
+
+CompanyState tracks model age, refresh count and segment experience. Experience accrues from actual sales relative to a capacity benchmark. The engine can fund an intermediate facelift and a more expensive full generation refresh only when liquidity permits. Refresh cost is included in quarterly operating profit. Product age and specialist maturity influence the offer score. Quarter and final snapshots expose product lifecycle metrics.
+
+Batch summaries now include average potential buyers, market purchase budget, player model age, refresh count and specialist experience. These are observability metrics for comparing strategies, not independent balance goals.
+
+
+Segment economics also include an initial buyer-budget multiplier, fixed-overhead multiplier and product-development cost multiplier. Average segment budget is reference price × segment budget multiplier × common purchasing-power index × segment-specific budget index. Fixed operating costs and facelift/full-generation costs are scaled by segment complexity. Strategy production-cost ratios now reflect economies of scale in mass production and the higher relative manufacturing complexity of sport/premium products.
+
+
+Segment preference weights also include a bounded household-income sensitivity multiplier. Value segments gain relative weight when the common purchasing-power index is below 1.0; sport/premium gain weight when it rises above 1.0. This changes the split of the potential buyer pool, not the independent buyer-volume cycle.

@@ -23,10 +23,12 @@ The Android app is a development laboratory first. It is not yet the final playe
 
 The first prototype intentionally uses simplified and provisional rules:
 - five demand segments;
-- one offer per company;
-- quarterly macro purchasing-power and segment-preference changes;
+- a multi-year cyclical pool of potential buyers, separate from household purchasing power;
+- evolving segment preferences and separate buyer budgets by segment;
+- price affordability/elasticity that reduces effective buyers when offers exceed budgets;
 - positive and negative market events with duration;
 - forecast-driven production, inventory costs, paid research accuracy, cash flow, entry and bankruptcy;
+- model ageing, periodic facelifts/full-generation refreshes, and sales-based specialist learning;
 - reproducible runs through a configurable random seed.
 
 These rules are scaffolding for experimentation, not a balanced or final economy.
@@ -39,13 +41,13 @@ Requirements: JDK 17, Android SDK platform 37.0 (Build Tools 36.0.0), and the Gr
 ./gradlew :simulation-core:test
 ./gradlew :simulation-runner:run --args="50 8 0.20 42 ADVANCED"
 ./gradlew :simulation-runner:run --args="batch 25 10 1 5 0.05,0.25,0.45 0.30 batch-summary-25y.csv"
-./gradlew :simulation-runner:run --args="batch 100 10 1001 3 0.25 0.30 batch-summary-100y.csv"
+./gradlew :simulation-runner:run --args="batch 100 10 1001 3 0.05,0.25,0.45 0.30 batch-summary-100y.csv"
 ./gradlew :app:assembleDebug
 ~~~
 
 Single-run arguments: years, starting companies, demand volatility (0.0–0.5), random seed, and optional research level (`NONE`, `BASIC`, `ADVANCED`, `PREMIUM`). The runner writes `simulation-report.csv`.
 
-Batch arguments: `batch <years> <companies> <firstSeed> <seedsPerScenario> <comma-separated-volatilities> <annualBlackSwanProbability> [output.csv]`. The batch runner crosses every player strategy with all research levels, supplied volatility levels, and a reproducible seed range. It reports bankruptcy, cash, entry/exit, inventory, market events and relative demand-forecast error (MAPE). CI runs separate 25-year balance and 100-year strategy-persistence matrices and uploads both CSV reports.
+Batch arguments: `batch <years> <companies> <firstSeed> <seedsPerScenario> <comma-separated-volatilities> <annualBlackSwanProbability> [output.csv]`. The batch runner crosses every player strategy with all research levels, supplied volatility levels, and a reproducible seed range. It reports bankruptcy, cash, entry/exit, inventory, market events, forecast MAPE, potential buyers, aggregate buyer budgets, model age/refreshes and specialist experience. CI runs a 25-year balance matrix (360 runs) and an expanded 100-year strategy-persistence matrix (216 runs across low, medium and high volatility), then uploads both CSV reports.
 
 ## Important
 
