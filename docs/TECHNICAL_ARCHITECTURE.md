@@ -333,3 +333,14 @@ This first slice is deliberately not yet wired into `SimulationEngine.run`: the 
 
 
 Market-research subscription is a distinct spending category from product R&D. The quarterly plan must allocate exactly the selected `MarketResearchLevel.quarterlyCost`; that amount is included in year-to-date annual-budget checks and current-cash feasibility. This prevents a plan from choosing a paid research tier while omitting its recurring cost.
+
+
+## Management plan execution bridge
+
+`SimulationConfig.playerApprovedManagementPlans` is an optional chronological schedule keyed by `PlanningPeriod`. Configuration validation rejects duplicate/out-of-horizon quarters, mismatched annual/quarterly years, and inconsistent copies of the annual plan within the same year.
+
+At a scheduled quarter boundary, `SimulationEngine` builds a `ManagementPlanContext` from the active player's cash, known event-adjusted capacity, current focus and year-to-date marketing/research expenses. `ManagementPlanExecutor` is the only conversion from `ApprovedManagementPlan` to `ExecutableManagementOrders`. If validation fails, the simulation stops with issue codes. If it succeeds, the engine applies the typed orders to price, planned production, marketing expense and research level/expense. Production can still be reduced by a genuinely unexpected current-quarter supply event. The selected research tier is persisted on company state and determines subsequent forecast accuracy and recurring cost.
+
+`ManagementPlanQuarterSnapshot` is the immutable audit projection attached to `CompanyQuarterResult`; actual price and operating metrics remain separate result fields. This keeps plan values distinct from realized outcomes.
+
+This first adapter only executes currently modeled actions for the player company. It rejects a focus change and positive R&D/capital-investment allocations because the prototype has no product-pivot, engineering-project or factory-investment executor. Empty schedules do not enter the new execution path and preserve the existing simulation behavior. AI plans and director-generated proposals remain unconnected until their deterministic policy generators and common execution adapter are implemented.

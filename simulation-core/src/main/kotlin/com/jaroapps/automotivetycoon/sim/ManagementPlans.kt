@@ -61,7 +61,9 @@ data class ManagementPlanContext(
     val period: PlanningPeriod,
     val currentCash: Double,
     val availableProductionCapacity: Int,
-    val yearToDateSpending: ManagementSpending = ManagementSpending()
+    val yearToDateSpending: ManagementSpending = ManagementSpending(),
+    /** Current focus; the prototype cannot yet execute a product/segment pivot. */
+    val currentFocus: MarketSegment? = null
 )
 
 /** A recommendation is inert until the player or AI approves it. */
@@ -210,6 +212,8 @@ enum class PlanIssueCode {
     PRODUCTION_EXCEEDS_CAPACITY,
     NEGATIVE_TARGET_INVENTORY,
     INVALID_PRODUCTION_CAPACITY,
+    UNSUPPORTED_STRATEGIC_FOCUS_CHANGE,
+    UNSUPPORTED_SPENDING_CATEGORY,
     INSUFFICIENT_CASH,
     MINIMUM_CASH_RESERVE_AT_RISK
 }
@@ -245,6 +249,30 @@ data class ExecutableManagementOrders(
     val spending: ManagementSpending,
     val approval: ManagementPlanApproval
 )
+
+/** Immutable quarter report of approved orders; actual outcomes live on CompanyQuarterResult. */
+data class ManagementPlanQuarterSnapshot(
+    val period: PlanningPeriod,
+    val approval: ManagementPlanApproval,
+    val strategicFocus: MarketSegment,
+    val marketResearchLevel: MarketResearchLevel,
+    val plannedPriceMultiplier: Double,
+    val plannedProductionUnits: Int,
+    val targetInventoryUnits: Int,
+    val plannedSpending: ManagementSpending
+)
+
+fun ExecutableManagementOrders.toQuarterSnapshot(): ManagementPlanQuarterSnapshot =
+    ManagementPlanQuarterSnapshot(
+        period = period,
+        approval = approval,
+        strategicFocus = strategicFocus,
+        marketResearchLevel = marketResearchLevel,
+        plannedPriceMultiplier = priceMultiplier,
+        plannedProductionUnits = plannedProductionUnits,
+        targetInventoryUnits = targetInventoryUnits,
+        plannedSpending = spending
+    )
 
 data class ManagementPlanExecutionResult(
     val validation: PlanValidationResult,
@@ -285,6 +313,13 @@ object ManagementPlanValidator {
                 PlanIssueCode.PERIOD_MISMATCH,
                 "period",
                 "Annual plan, quarterly plan and execution context must refer to the same year and quarter."
+            )
+        }
+        if (context.currentFocus != null && annualPlan.strategicFocus != context.currentFocus) {
+            issue(
+                PlanIssueCode.UNSUPPORTED_STRATEGIC_FOCUS_CHANGE,
+                "strategicFocus",
+                "Changing the company's product segment requires a product-pivot system that is not available in this prototype."
             )
         }
 
@@ -328,6 +363,25 @@ object ManagementPlanValidator {
         validateSpending(annualPlan.annualSpendingLimits, "annualSpendingLimits")
         validateSpending(quarterlyPlan.plannedSpending, "plannedSpending")
         validateSpending(context.yearToDateSpending, "yearToDateSpending")
+
+        if (quarterlyPlan.plannedSpending.researchAndDevelopment.isFinite() &&
+            quarterlyPlan.plannedSpending.researchAndDevelopment > 0.0
+        ) {
+            issue(
+                PlanIssueCode.UNSUPPORTED_SPENDING_CATEGORY,
+                "plannedSpending.researchAndDevelopment",
+                "Product R&D spending cannot be executed until engineering projects are implemented."
+            )
+        }
+        if (quarterlyPlan.plannedSpending.capitalInvestment.isFinite() &&
+            quarterlyPlan.plannedSpending.capitalInvestment > 0.0
+        ) {
+            issue(
+                PlanIssueCode.UNSUPPORTED_SPENDING_CATEGORY,
+                "plannedSpending.capitalInvestment",
+                "Capital investment cannot be executed until plants and capacity investment are implemented."
+            )
+        }
 
         if (!annualPlan.minimumCashReserve.isFinite() || annualPlan.minimumCashReserve < 0.0) {
             issue(

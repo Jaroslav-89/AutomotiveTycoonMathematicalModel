@@ -74,3 +74,13 @@ The current CI checks a 25-year matrix (360 runs), a 100-year persistence matrix
 ## Stacked feature development
 
 When a substantial feature depends on an unmerged Draft PR, do not branch from an older dev and accidentally omit that work. Create a follow-on feature branch from the current feature PR head and open a stacked Draft PR targeting that feature branch. After the base PR is reviewed and merged into dev, retarget the stacked PR to dev and rerun checks. Do not merge either PR without explicit review/approval.
+
+
+## Management-plan engine integration checklist
+
+- Keep the empty-plan path behavior-compatible with the current simulator.
+- Record approved plan values and approval metadata separately from actual quarter outcomes.
+- Carry year-to-date marketing and market-research expenses into every scheduled quarter's annual-budget validation.
+- Persist the selected player research tier and its recurring expense after a plan changes it.
+- Do not simulate unsupported R&D, factory investment or segment pivots as cash-only/no-op decisions; reject them until a real subsystem is available.
+- When migrating AI, generate AI plans from deterministic policy inputs and route them through the exact same validator and order executor.
