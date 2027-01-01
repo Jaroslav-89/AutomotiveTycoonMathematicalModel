@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jaroapps.automotivetycoon.sim.SimulationConfig
+import com.jaroapps.automotivetycoon.sim.DirectorAppointment
 import com.jaroapps.automotivetycoon.sim.DirectorArchetype
 import com.jaroapps.automotivetycoon.sim.SimulationEngine
 import com.jaroapps.automotivetycoon.sim.MarketResearchLevel
@@ -82,6 +83,12 @@ private fun SimulationLabScreen() {
     var strategyMenuExpanded by remember { mutableStateOf(false) }
     var director by remember { mutableStateOf(DirectorArchetype.BALANCED) }
     var directorMenuExpanded by remember { mutableStateOf(false) }
+    var directorChangeEnabled by remember { mutableStateOf(false) }
+    var directorChangeYearText by remember { mutableStateOf("5") }
+    var directorChangeQuarter by remember { mutableStateOf(1) }
+    var directorChangeQuarterMenuExpanded by remember { mutableStateOf(false) }
+    var replacementDirector by remember { mutableStateOf(DirectorArchetype.TURNAROUND_SPECIALIST) }
+    var replacementDirectorMenuExpanded by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<SimulationResult?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -244,6 +251,91 @@ private fun SimulationLabScreen() {
                         }
                     }
 
+                    Card {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("Смена директора по ходу симуляции", fontWeight = FontWeight.SemiBold)
+                            OutlinedButton(
+                                onClick = { directorChangeEnabled = !directorChangeEnabled },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    if (directorChangeEnabled) "Отключить запланированную смену"
+                                    else "Запланировать смену директора"
+                                )
+                            }
+                            if (directorChangeEnabled) {
+                                OutlinedTextField(
+                                    value = directorChangeYearText,
+                                    onValueChange = { input ->
+                                        directorChangeYearText = input.filter { it.isDigit() }
+                                    },
+                                    label = { Text("Год назначения") },
+                                    supportingText = {
+                                        Text("От 1 до ${years.toInt()} лет симуляции.")
+                                    },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { directorChangeQuarterMenuExpanded = true },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Квартал назначения: $directorChangeQuarter")
+                                    }
+                                    DropdownMenu(
+                                        expanded = directorChangeQuarterMenuExpanded,
+                                        onDismissRequest = {
+                                            directorChangeQuarterMenuExpanded = false
+                                        }
+                                    ) {
+                                        (1..4).forEach { option ->
+                                            DropdownMenuItem(
+                                                text = { Text("Квартал $option") },
+                                                onClick = {
+                                                    directorChangeQuarter = option
+                                                    directorChangeQuarterMenuExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { replacementDirectorMenuExpanded = true },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Новый директор: ${replacementDirector.title}")
+                                    }
+                                    DropdownMenu(
+                                        expanded = replacementDirectorMenuExpanded,
+                                        onDismissRequest = {
+                                            replacementDirectorMenuExpanded = false
+                                        }
+                                    ) {
+                                        DirectorArchetype.values().forEach { option ->
+                                            DropdownMenuItem(
+                                                text = { Text(option.title) },
+                                                onClick = {
+                                                    replacementDirector = option
+                                                    replacementDirectorMenuExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                Text(
+                                    "Новый руководитель начнёт влиять на прогноз, цены, производство, расходы и обновление модели с начала выбранного квартала. История предыдущих периодов не изменится.",
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = seedText,
                         onValueChange = { input -> seedText = input.filter { it.isDigit() || it == '-' } },
@@ -267,6 +359,20 @@ private fun SimulationLabScreen() {
                                         randomSeed = seed,
                                         playerStrategy = strategy,
                                         playerDirector = director,
+                                        playerDirectorAppointments = if (directorChangeEnabled) {
+                                            listOf(
+                                                DirectorAppointment(
+                                                    year = directorChangeYearText.toIntOrNull()
+                                                        ?: throw IllegalArgumentException(
+                                                            "Укажите корректный год смены директора."
+                                                        ),
+                                                    quarter = directorChangeQuarter,
+                                                    archetype = replacementDirector
+                                                )
+                                            )
+                                        } else {
+                                            emptyList()
+                                        },
                                         playerResearchLevel = researchLevel,
                                         blackSwanProbabilityPerYear = blackSwanProbability.toDouble(),
                                         startingPlayerCash = playerCapital.toDouble() * 1_000_000.0,
@@ -383,6 +489,29 @@ private fun ResultsSection(result: SimulationResult) {
                 DirectorTraitLine("Коммерческие навыки", traits?.commercialSkill ?: 0.0)
             }
         }
+        val directorChanges = result.history.mapNotNull { snapshot ->
+            snapshot.playerDirectorChange?.let { snapshot to it }
+        }
+        if (directorChanges.isNotEmpty()) {
+            Card {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("История смены директора", fontWeight = FontWeight.SemiBold)
+                    directorChanges.forEach { (period, change) ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Год ${period.year}, квартал ${period.quarter}", fontSize = 12.sp)
+                            Text(
+                                "${change.previousArchetype.title} → ${change.newArchetype.title}",
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Card {
             Column(
                 modifier = Modifier.padding(16.dp),

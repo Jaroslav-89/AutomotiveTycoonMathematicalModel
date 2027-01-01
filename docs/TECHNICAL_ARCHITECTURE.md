@@ -295,3 +295,18 @@ A proposal is not an executable order. The only valid transition into execution 
 - AI approval does not bypass validation;
 - proposals use only information visible at the configured research level and never read future market outcomes.
 
+
+
+## Director succession and appointment history
+
+`SimulationConfig.playerDirectorAppointments` is a chronological list of one-based `DirectorAppointment(year, quarter, archetype)` entries. The engine validates that appointments fall within the simulation horizon, are sorted chronologically and do not contain two appointments in the same quarter.
+
+At the beginning of each configured quarter, before product refresh, pricing, forecasting and production planning, the active player company adopts the selected `DirectorArchetype` and its standard `DirectorTraits`. All management formulas for that quarter use the replacement profile. AI directors remain unchanged by player appointments. An appointment scheduled after player insolvency is ignored.
+
+`QuarterSnapshot.playerDirectorChange` records the old and new archetypes for the quarter in which the appointment occurs. The regular company snapshot continues to expose the director active in each quarter, and `CompanyFinalState` exposes the latest director. Because past snapshots are immutable, changing a manager cannot rewrite historical quarter outcomes, brand state or financial records.
+
+The Simulation Lab supports scheduling a replacement during a run and displays the effective quarter plus the transition history. The core config supports multiple appointments for repeatable experiments; the initial UI exposes one appointment per run as a focused first step. A future interactive game session should use the same quarter-boundary transition when the player confirms a new appointment for the next eligible quarter.
+
+The first version switches between existing archetype presets only. No executive hiring/termination fees are modeled until employment contracts and executive compensation exist. This feature changes future management behavior; it does not retroactively grant or remove cash, brand value, product quality or other company state.
+
+Tests cover exact activation boundaries, sequential changes, historical retention, deterministic replay, and invalid/out-of-order/duplicate appointments.

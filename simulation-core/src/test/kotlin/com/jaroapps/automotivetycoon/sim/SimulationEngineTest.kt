@@ -362,6 +362,89 @@ class SimulationEngineTest {
     }
 
     @Test
+    fun `player director replacements take effect at the selected quarter and remain in history`() {
+        val config = SimulationConfig(
+            years = 4,
+            startingCompanies = 6,
+            demandVolatility = 0.10,
+            annualEntryProbability = 0.0,
+            blackSwanProbabilityPerYear = 0.0,
+            randomSeed = 8812L,
+            playerDirector = DirectorArchetype.BALANCED,
+            startingPlayerCash = 1_000_000_000.0,
+            playerDirectorAppointments = listOf(
+                DirectorAppointment(2, 2, DirectorArchetype.TURNAROUND_SPECIALIST),
+                DirectorAppointment(3, 1, DirectorArchetype.MARKET_ADAPTER)
+            )
+        )
+
+        val result = SimulationEngine().run(config)
+        val repeated = SimulationEngine().run(config)
+
+        fun playerQuarter(year: Int, quarter: Int) =
+            result.history.first { it.year == year && it.quarter == quarter }
+                .companies.first { it.isPlayer }
+
+        assertEquals(DirectorArchetype.BALANCED, playerQuarter(1, 4).directorArchetype)
+        assertEquals(DirectorArchetype.BALANCED, playerQuarter(2, 1).directorArchetype)
+        assertEquals(DirectorArchetype.TURNAROUND_SPECIALIST, playerQuarter(2, 2).directorArchetype)
+        assertEquals(DirectorArchetype.TURNAROUND_SPECIALIST, playerQuarter(2, 4).directorArchetype)
+        assertEquals(DirectorArchetype.MARKET_ADAPTER, playerQuarter(3, 1).directorArchetype)
+        assertEquals(DirectorArchetype.MARKET_ADAPTER, result.playerFinal?.directorArchetype)
+
+        assertEquals(
+            listOf(
+                DirectorChangeSnapshot(
+                    DirectorArchetype.BALANCED,
+                    DirectorArchetype.TURNAROUND_SPECIALIST
+                ),
+                DirectorChangeSnapshot(
+                    DirectorArchetype.TURNAROUND_SPECIALIST,
+                    DirectorArchetype.MARKET_ADAPTER
+                )
+            ),
+            result.history.mapNotNull { it.playerDirectorChange }
+        )
+        assertEquals(result, repeated)
+    }
+
+    @Test
+    fun `director appointments outside the horizon or in duplicate periods are rejected`() {
+        val outsideHorizon = runCatching {
+            SimulationConfig(
+                years = 2,
+                playerDirectorAppointments = listOf(
+                    DirectorAppointment(3, 1, DirectorArchetype.MARKET_ADAPTER)
+                )
+            )
+        }.exceptionOrNull()
+
+        val duplicatePeriod = runCatching {
+            SimulationConfig(
+                years = 2,
+                playerDirectorAppointments = listOf(
+                    DirectorAppointment(1, 2, DirectorArchetype.MARKET_ADAPTER),
+                    DirectorAppointment(1, 2, DirectorArchetype.TURNAROUND_SPECIALIST)
+                )
+            )
+        }.exceptionOrNull()
+
+        val unorderedPeriods = runCatching {
+            SimulationConfig(
+                years = 2,
+                playerDirectorAppointments = listOf(
+                    DirectorAppointment(2, 1, DirectorArchetype.MARKET_ADAPTER),
+                    DirectorAppointment(1, 4, DirectorArchetype.TURNAROUND_SPECIALIST)
+                )
+            )
+        }.exceptionOrNull()
+
+        assertTrue(outsideHorizon is IllegalArgumentException)
+        assertTrue(duplicatePeriod is IllegalArgumentException)
+        assertTrue(unorderedPeriods is IllegalArgumentException)
+    }
+
+    @Test
     fun `invalid configuration is rejected`() {
         val error = runCatching { SimulationConfig(years = 0) }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)

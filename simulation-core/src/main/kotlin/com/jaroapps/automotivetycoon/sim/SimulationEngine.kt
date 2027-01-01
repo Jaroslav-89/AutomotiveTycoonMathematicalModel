@@ -32,8 +32,8 @@ class SimulationEngine {
         var capacity: Int,
         var cash: Double,
         var brand: BrandState,
-        val directorArchetype: DirectorArchetype,
-        val directorTraits: DirectorTraits,
+        var directorArchetype: DirectorArchetype,
+        var directorTraits: DirectorTraits,
         var forecastAccuracy: Double,
         var inventory: Int = 0,
         var modelAgeQuarters: Int = 0,
@@ -186,6 +186,26 @@ class SimulationEngine {
         repeat(config.years * 4) { turnIndex ->
             val year = turnIndex / 4 + 1
             val quarter = turnIndex % 4 + 1
+
+            // A replacement takes effect before any decisions or costs for this quarter.
+            // Appointments are ignored after the player company has become inactive.
+            val playerDirectorChange = config.playerDirectorAppointments
+                .firstOrNull { it.year == year && it.quarter == quarter }
+                ?.let { appointment ->
+                    val playerCompany = companies.firstOrNull { it.isPlayer && it.active }
+                    if (playerCompany == null || playerCompany.directorArchetype == appointment.archetype) {
+                        null
+                    } else {
+                        val previousArchetype = playerCompany.directorArchetype
+                        playerCompany.directorArchetype = appointment.archetype
+                        playerCompany.directorTraits = appointment.archetype.traits
+                        DirectorChangeSnapshot(
+                            previousArchetype = previousArchetype,
+                            newArchetype = appointment.archetype
+                        )
+                    }
+                }
+
             val activeAtStart = companies.filter { it.active }
 
             // Product age advances before this quarter's offer attractiveness is
@@ -776,7 +796,8 @@ class SimulationEngine {
                 totalPurchaseBudget = totalPurchaseBudget,
                 economicCycleIndex = purchasingPower,
                 inputCostIndex = inputCostIndex,
-                segmentTrendCycleIndex = MarketRegime.cycleIndex(structuralPreferencePhase)
+                segmentTrendCycleIndex = MarketRegime.cycleIndex(structuralPreferencePhase),
+                playerDirectorChange = playerDirectorChange
             )
 
             if (activeEvent != null) {

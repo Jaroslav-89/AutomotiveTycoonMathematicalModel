@@ -91,6 +91,27 @@ enum class MarketEventType(
     )
 }
 
+/**
+ * A player director appointment becomes effective at the start of the selected quarter.
+ * Years and quarters are one-based to match the in-game calendar.
+ */
+data class DirectorAppointment(
+    val year: Int,
+    val quarter: Int,
+    val archetype: DirectorArchetype
+) {
+    init {
+        require(year >= 1) { "Director appointment year must be positive." }
+        require(quarter in 1..4) { "Director appointment quarter must be between 1 and 4." }
+    }
+}
+
+/** Audit record for a player director replacement applied at a quarter boundary. */
+data class DirectorChangeSnapshot(
+    val previousArchetype: DirectorArchetype,
+    val newArchetype: DirectorArchetype
+)
+
 data class SimulationConfig(
     val years: Int = 30,
     val startingCompanies: Int = 10,
@@ -103,7 +124,9 @@ data class SimulationConfig(
     val baseQuarterlyDemand: Int = 100_000,
     val maxCompanies: Int = 50,
     val blackSwanProbabilityPerYear: Double = 0.30,
-    val startingPlayerCash: Double = 250_000_000.0
+    val startingPlayerCash: Double = 250_000_000.0,
+    /** Chronological director replacements for the player company. */
+    val playerDirectorAppointments: List<DirectorAppointment> = emptyList()
 ) {
     init {
         require(years in 1..200) { "years must be between 1 and 200" }
@@ -117,6 +140,18 @@ data class SimulationConfig(
         }
         require(startingPlayerCash > 0.0 && startingPlayerCash.isFinite()) {
             "startingPlayerCash must be positive and finite"
+        }
+        require(playerDirectorAppointments.all { it.year in 1..years }) {
+            "Director appointment years must be within the simulation horizon."
+        }
+        val appointmentPeriods = playerDirectorAppointments.map {
+            (it.year - 1) * 4 + it.quarter
+        }
+        require(appointmentPeriods == appointmentPeriods.sorted()) {
+            "Director appointments must be ordered chronologically."
+        }
+        require(appointmentPeriods.distinct().size == appointmentPeriods.size) {
+            "Only one director appointment can be scheduled per quarter."
         }
     }
 }
@@ -195,7 +230,9 @@ data class QuarterSnapshot(
     val totalPurchaseBudget: Double = 0.0,
     val economicCycleIndex: Double = 1.0,
     val inputCostIndex: Double = 1.0,
-    val segmentTrendCycleIndex: Double = 0.0
+    val segmentTrendCycleIndex: Double = 0.0,
+    /** Player director replacement applied at the start of this quarter, if any. */
+    val playerDirectorChange: DirectorChangeSnapshot? = null
 )
 
 data class CompanyFinalState(
