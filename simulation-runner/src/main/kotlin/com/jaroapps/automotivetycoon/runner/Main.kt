@@ -126,7 +126,7 @@ private fun runBatch(args: List<String>) {
             "strategy,research_level,demand_volatility,runs,player_bankruptcies," +
                 "player_bankruptcy_rate,median_player_cash,median_industry_cash," +
                 "average_active_companies,average_entrants,average_bankruptcies," +
-                "average_market_events,average_unsold_inventory,average_player_forecast_error"
+                "average_market_events,average_unsold_inventory,average_player_forecast_error_rate"
         )
         result.scenarios.forEach { row ->
             appendLine(
@@ -144,7 +144,7 @@ private fun runBatch(args: List<String>) {
                     row.averageBankruptcies,
                     row.averageMarketEvents,
                     row.averageUnsoldInventory,
-                    row.averagePlayerForecastError
+                    row.averagePlayerForecastErrorRate
                 ).joinToString(",")
             )
         }
