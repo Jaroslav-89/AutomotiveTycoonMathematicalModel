@@ -227,8 +227,10 @@ class SimulationEngine {
                 val forecastDemand = (expected * (1.0 + forecastNoise))
                     .coerceAtLeast(0.0)
                 val targetInventory = (forecastDemand * 0.10).toInt()
+                // Replenish the forecasted sales volume and only top up to the
+                // target safety stock. Do not add a permanent production surplus.
                 val desiredProduction = (
-                    forecastDemand * 1.04 + targetInventory - company.inventory
+                    forecastDemand + targetInventory - company.inventory
                 ).toInt().coerceAtLeast(0)
                 val effectiveCapacity = (
                     company.capacity * eventSupplyMultiplier
