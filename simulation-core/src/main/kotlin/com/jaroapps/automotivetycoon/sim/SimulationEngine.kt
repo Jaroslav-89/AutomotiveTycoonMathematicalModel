@@ -5,18 +5,16 @@ import kotlin.math.min
 import kotlin.random.Random
 
 /**
- * Quarterly industry simulation.
+ * Quarterly automotive market simulation.
  *
- * This is still a balance prototype, but unlike the first version it models:
- * - a changing macro purchasing-power index;
- * - persistent but mean-reverting shifts in segment preferences;
- * - temporary positive and negative market shocks;
- * - noisy demand forecasts with paid research improving forecast precision;
- * - production decisions made before actual sales are known;
- * - inventory carrying costs and sustained-loss bankruptcy;
- * - demand-driven market entry and limited AI strategy pivots.
+ * The order of operations is deliberate:
+ * 1. Companies observe the previous market state and plan production.
+ * 2. Macro conditions and unexpected events update the real market.
+ * 3. Buyers are allocated among competing offers.
+ * 4. Inventory, sales, costs, cash and solvency are calculated.
  *
- * All random decisions are isolated to the seeded Random instance.
+ * Paid research narrows the forecasting error band. It cannot remove the
+ * surprise caused by a new event or a sudden macroeconomic change.
  */
 class SimulationEngine {
 
@@ -47,11 +45,19 @@ class SimulationEngine {
         var remainingQuarters: Int
     )
 
+    private data class CompanyForecast(
+        val company: CompanyState,
+        val expectedDemand: Double,
+        val forecastDemand: Double,
+        val plannedProduction: Int
+    )
+
     private val competitorNames = listOf(
         "Aozora Motors", "Rheinwerk", "Scuderia Vellari", "Nordmark Automotive",
         "Voltara", "Atlas Mobility", "Crown Automotive", "Eastline Motors",
         "Vantage Works", "Orion Mobility", "Pioneer Auto", "Silverpeak Motors",
-        "Meridian Automotive", "Kestrel Motors", "Northstar Vehicles"
+        "Meridian Automotive", "Kestrel Motors", "Northstar Vehicles",
+        "Westbridge Auto", "Cobalt Motors", "Summit Automotive", "Redwood Mobility"
     )
 
     fun run(config: SimulationConfig): SimulationResult {
@@ -62,11 +68,18 @@ class SimulationEngine {
         var totalBankruptcies = 0
         var totalMarketEvents = 0
         var activeEvent: ActiveEvent? = null
-        var previousUnmetDemandRate = 0.25
 
         val preferenceWeights = MarketSegment.values()
             .associateWith { it.initialDemandWeight }
             .toMutableMap()
+
+        // Forecasts use observed demand from prior quarters, never the current
+        // quarter's realized demand. Initial demand is the only prior information
+        // available during the first turn.
+        var olderSegmentDemand = MarketSegment.values().associateWith { segment ->
+            (config.baseQuarterlyDemand * segment.initialDemandWeight).toInt()
+        }
+        var previousSegmentDemand = olderSegmentDemand.toMutableMap()
 
         fun createCompany(
             name: String,
@@ -101,25 +114,36 @@ class SimulationEngine {
             name = "Your Motor Company",
             isPlayer = true,
             strategy = config.playerStrategy,
-            initialCash = 250_000_000.0,
+            initialCash = config.startingPlayerCash,
             capacityScale = 1.0,
             brandStrength = 0.52,
             researchAccuracy = config.playerResearchLevel.forecastAccuracy
         )
 
+        // Rotate the competitor sequence around the player's chosen segment.
+        // With ten starting companies this creates at least two suppliers in
+        // every segment, so most segments do not begin as permanent monopolies.
         val profiles = StrategyProfile.values().filter { it != StrategyProfile.NICHE }
+        val playerProfileIndex = profiles.indexOfFirst { it.focus == config.playerStrategy.focus }
+            .coerceAtLeast(0)
+        val competitorOrder = profiles.indices.map { offset ->
+            profiles[(playerProfileIndex + offset + 1) % profiles.size]
+        }
+
         for (index in 1 until config.startingCompanies) {
-            val strategy = profiles[(index - 1) % profiles.size]
-            val name = competitorNames.getOrElse(index - 1) { "Independent Motors ${index}" }
-            val initialCash = 150_000_000.0 + random.nextDouble(0.0, 100_000_000.0)
-            val aiResearch = (0.34 + random.nextDouble(0.0, 0.34)).coerceIn(0.25, 0.78)
+            val strategy = competitorOrder[(index - 1) % competitorOrder.size]
+            val name = competitorNames.getOrElse(index - 1) {
+                "Independent Motors ${index}"
+            }
+            val initialCash = 145_000_000.0 + random.nextDouble(0.0, 95_000_000.0)
+            val aiResearch = random.nextDouble(0.32, 0.72)
             companies += createCompany(
                 name = name,
                 isPlayer = false,
                 strategy = strategy,
                 initialCash = initialCash,
-                capacityScale = random.nextDouble(0.82, 1.18),
-                brandStrength = random.nextDouble(0.35, 0.72),
+                capacityScale = random.nextDouble(0.86, 1.14),
+                brandStrength = random.nextDouble(0.34, 0.70),
                 researchAccuracy = aiResearch
             )
         }
@@ -129,15 +153,94 @@ class SimulationEngine {
         repeat(config.years * 4) { turnIndex ->
             val year = turnIndex / 4 + 1
             val quarter = turnIndex % 4 + 1
+            val activeAtStart = companies.filter { it.active }
 
-            // The macro index returns slowly toward normal, but shocks and volatility
-            // can keep purchasing power below or above trend for multiple quarters.
+            // 1) Observe the previous inventory and update prices.
+            // High stock forces more aggressive discounts; low stock permits
+            // modest price recovery, but prices remain bounded around positioning.
+            for (company in activeAtStart) {
+                val targetPrice = company.focus.referencePrice * company.priceMultiplier
+                val inventoryPressure = company.inventory.toDouble() /
+                    company.capacity.coerceAtLeast(1)
+                val priceAdjustment = when {
+                    inventoryPressure > 0.85 -> -0.045
+                    inventoryPressure > 0.55 -> -0.028
+                    inventoryPressure > 0.25 -> -0.012
+                    else -> 0.004
+                }
+                company.price = (
+                    company.price * (1.0 + priceAdjustment + random.nextDouble(-0.005, 0.005))
+                ).coerceIn(targetPrice * 0.55, targetPrice * 1.65)
+            }
+
+            // 2) Estimate how current offers would divide the previous quarter's
+            // segment demand. The same scores are later used for actual allocation,
+            // but actual segment sizes may change after the production plan is made.
+            val forecastShares = calculateSegmentShares(activeAtStart)
+
+            // Project segment demand using only the two previous observations.
+            // A small part of the recent trend is carried forward, but the model
+            // cannot know a new recession, export boom or fashion shock in advance.
+            val projectedSegmentDemand = MarketSegment.values().associateWith { segment ->
+                val latest = previousSegmentDemand.getValue(segment).toDouble()
+                val older = olderSegmentDemand.getValue(segment).toDouble()
+                val recentTrend = if (older > 0.0) {
+                    (latest / older - 1.0).coerceIn(-0.22, 0.22)
+                } else {
+                    0.0
+                }
+                (latest * (1.0 + recentTrend * 0.30)).coerceAtLeast(0.0)
+            }
+
+            // 3) Plan production before the real market for this quarter is known.
+            val companyForecasts = activeAtStart.map { company ->
+                val segmentBase = projectedSegmentDemand.getValue(company.focus)
+                val share = forecastShares[company.focus]?.get(company.id) ?: 0.0
+                val expectedDemand = segmentBase * share
+
+                // Forecast uncertainty increases with poor research and volatile
+                // markets. Premium research reduces error, but cannot eliminate it.
+                val errorBand = (
+                    0.05 +
+                        (1.0 - company.forecastAccuracy) * 0.85 +
+                        config.demandVolatility * 0.22
+                    ).coerceIn(0.10, 0.82)
+                val forecastNoise = random.nextDouble(-errorBand, errorBand)
+                val forecastDemand = (
+                    expectedDemand * (1.0 + forecastNoise)
+                ).coerceAtLeast(0.0)
+
+                // Existing events are visible in the previous quarter's report.
+                // A new supply disruption may still begin after this production
+                // plan and reduce actual output for the current turn.
+                val knownCapacity = (
+                    company.capacity * eventSupplyMultiplier(activeEvent)
+                ).toInt().coerceAtLeast(0)
+                val targetInventory = (forecastDemand * 0.06).toInt()
+                val desiredProduction = (
+                    forecastDemand + targetInventory - company.inventory
+                ).toInt().coerceAtLeast(0)
+                val plannedProduction = desiredProduction.coerceAtMost(knownCapacity)
+
+                CompanyForecast(
+                    company = company,
+                    expectedDemand = expectedDemand,
+                    forecastDemand = forecastDemand,
+                    plannedProduction = plannedProduction
+                )
+            }
+
+            // 4) The market now changes. These movements are not known when
+            // production is planned, so a forecast can become wrong this quarter.
             val macroNoise = random.nextDouble(-1.0, 1.0) *
-                (0.004 + config.demandVolatility * 0.035)
+                (0.008 + config.demandVolatility * 0.090)
             purchasingPower = (
-                purchasingPower + (1.0 - purchasingPower) * 0.035 + macroNoise
-            ).coerceIn(0.58, 1.42)
+                purchasingPower + (1.0 - purchasingPower) * 0.018 + macroNoise
+            ).coerceIn(0.45, 1.55)
 
+            // A new event starts after production planning: it is a genuine
+            // surprise for this quarter. Existing events continue to affect the
+            // current quarter and were visible in the last report.
             if (activeEvent == null &&
                 random.nextDouble() < config.blackSwanProbabilityPerYear / 4.0
             ) {
@@ -146,140 +249,104 @@ class SimulationEngine {
             }
 
             val event = activeEvent
-            val eventDemandMultiplier = eventDemandMultiplier(event)
-            val eventSupplyMultiplier = eventSupplyMultiplier(event)
-            val eventPreferenceMultipliers = eventPreferenceMultipliers(event)
 
-            // Preferences drift gradually and have a mild pull toward their long-run
-            // baseline, preventing random walks from permanently pinning a segment.
+            // Segment preferences are persistent but not fixed. Mean reversion
+            // prevents random noise from permanently driving a segment to zero.
             for (segment in MarketSegment.values()) {
                 val baseline = segment.initialDemandWeight
-                val drift = (baseline - preferenceWeights.getValue(segment)) * 0.018
+                val drift = (baseline - preferenceWeights.getValue(segment)) * 0.012
                 val noise = random.nextDouble(-1.0, 1.0) *
-                    config.demandVolatility * 0.012
+                    config.demandVolatility * 0.030
                 preferenceWeights[segment] = (
                     preferenceWeights.getValue(segment) + drift + noise
-                ).coerceAtLeast(0.025)
+                ).coerceAtLeast(0.018)
             }
 
+            val eventPreferenceMultipliers = eventPreferenceMultipliers(event)
             val adjustedWeights = MarketSegment.values().associateWith { segment ->
                 preferenceWeights.getValue(segment) *
                     eventPreferenceMultipliers.getValue(segment)
             }
             val adjustedWeightTotal = adjustedWeights.values.sum().coerceAtLeast(0.0001)
             val totalDemand = (
-                config.baseQuarterlyDemand * purchasingPower * eventDemandMultiplier
-            ).toInt().coerceAtLeast(0)
+                config.baseQuarterlyDemand * purchasingPower *
+                    eventDemandMultiplier(event)
+                ).toInt().coerceAtLeast(0)
 
             val demandBySegment = MarketSegment.values().associateWith { segment ->
-                (totalDemand * adjustedWeights.getValue(segment) / adjustedWeightTotal)
-                    .toInt().coerceAtLeast(0)
+                (
+                    totalDemand * adjustedWeights.getValue(segment) / adjustedWeightTotal
+                    ).toInt().coerceAtLeast(0)
             }
 
-            val activeAtStart = companies.filter { it.active }
-            for (company in activeAtStart) {
-                val targetPrice = company.focus.referencePrice * company.priceMultiplier
-                val inventoryPressure = company.inventory.toDouble() /
-                    company.capacity.coerceAtLeast(1)
-                val priceAdjustment = when {
-                    inventoryPressure > 0.65 -> -0.025
-                    inventoryPressure > 0.35 -> -0.012
-                    else -> 0.004
-                }
-                company.price = (
-                    company.price * (1.0 + priceAdjustment + random.nextDouble(-0.004, 0.004))
-                ).coerceIn(targetPrice * 0.68, targetPrice * 1.65)
-            }
-
-            // Estimate the addressable demand each active manufacturer can attract.
-            val expectedDemand = mutableMapOf<String, Double>()
-            val supplierCountBySegment = MarketSegment.values().associateWith { segment ->
-                activeAtStart.count { it.focus == segment }
-            }
-
+            // Recompute buyer allocation using the actual segment demand for this
+            // quarter. Shares can change if firms discounted prices to clear stock.
+            val actualShares = calculateSegmentShares(activeAtStart)
+            val actualDemandByCompany = mutableMapOf<String, Int>()
             for (segment in MarketSegment.values()) {
-                val suppliers = activeAtStart.filter { it.focus == segment }
-                if (suppliers.isEmpty()) continue
-
-                val scores = suppliers.associateWith { company ->
-                    val priceFit = (segment.referencePrice / company.price).coerceIn(0.48, 1.60)
-                    val qualityFit = 0.70 + company.quality * 0.55
-                    val brandFit = 0.82 + company.brandStrength * 0.34
-                    (priceFit * qualityFit * brandFit).coerceAtLeast(0.02)
-                }
-                val scoreTotal = scores.values.sum().coerceAtLeast(0.0001)
-                val segmentDemand = demandBySegment.getValue(segment).toDouble()
-                for (company in suppliers) {
-                    expectedDemand[company.id] =
-                        segmentDemand * scores.getValue(company) / scoreTotal
+                val segmentDemand = demandBySegment.getValue(segment)
+                val shares = actualShares[segment].orEmpty()
+                for ((companyId, share) in shares) {
+                    actualDemandByCompany[companyId] = (
+                        segmentDemand * share
+                    ).toInt().coerceAtLeast(0)
                 }
             }
 
+            // 5) Realize production after surprise supply disruptions, then sell
+            // only what customers actually want and the company can deliver.
             val quarterMetrics = mutableListOf<CompanyQuarterResult>()
-            for (company in activeAtStart) {
-                val expected = expectedDemand[company.id] ?: 0.0
-
-                // Forecast error is centred on zero. Better research narrows the
-                // error band, but even premium research cannot remove uncertainty.
-                val forecastNoise = random.nextDouble(-1.0, 1.0) *
-                    (1.0 - company.forecastAccuracy) *
-                    (0.24 + config.demandVolatility * 0.55)
-                val forecastDemand = (expected * (1.0 + forecastNoise))
-                    .coerceAtLeast(0.0)
-                val targetInventory = (forecastDemand * 0.10).toInt()
-                // Replenish the forecasted sales volume and only top up to the
-                // target safety stock. Do not add a permanent production surplus.
-                val desiredProduction = (
-                    forecastDemand + targetInventory - company.inventory
+            for (forecast in companyForecasts) {
+                val company = forecast.company
+                val eventCapacity = (
+                    company.capacity * eventSupplyMultiplier(event)
                 ).toInt().coerceAtLeast(0)
-                val effectiveCapacity = (
-                    company.capacity * eventSupplyMultiplier
-                ).toInt().coerceAtLeast(0)
-                val unitsProduced = desiredProduction.coerceAtMost(effectiveCapacity)
-                company.inventory += unitsProduced
+                val actualProduction = forecast.plannedProduction.coerceAtMost(eventCapacity)
+                company.inventory += actualProduction
 
-                // Buyers allocated to a firm who cannot find a unit are recorded as
-                // unmet demand; they are not silently converted into sales.
-                val unitsSold = min(company.inventory, expected.toInt().coerceAtLeast(0))
+                val actualDemand = actualDemandByCompany[company.id] ?: 0
+                val unitsSold = min(company.inventory, actualDemand)
                 company.inventory -= unitsSold
 
                 val revenue = unitsSold * company.price
                 val productionCashCost =
-                    unitsProduced * company.price * company.productionCostRatio
-                val fixedCosts = 4_800_000.0 + company.capacity * 105.0
-                val marketingCosts = 650_000.0 + company.brandStrength * 700_000.0
+                    actualProduction * company.price * company.productionCostRatio
+                val fixedCosts = 5_800_000.0 + company.capacity * 165.0
+                val marketingCosts = 750_000.0 + company.brandStrength * 850_000.0
                 val researchExpense = if (company.isPlayer) {
                     config.playerResearchLevel.quarterlyCost
                 } else {
-                    350_000.0 + company.forecastAccuracy * 1_300_000.0
+                    250_000.0 + company.forecastAccuracy * 950_000.0
                 }
                 val storageCosts = company.inventory * company.price *
+                    company.productionCostRatio * 0.008
+                val obsolescenceCosts = company.inventory * company.price *
                     company.productionCostRatio * 0.004
                 val eventDisruptionCosts = if (
                     event?.type == MarketEventType.SUPPLY_CHAIN_CRISIS
                 ) {
-                    company.capacity * 55.0 * event.severity
+                    company.capacity * 85.0 * event.severity
                 } else {
                     0.0
                 }
 
                 val operatingProfit = revenue - productionCashCost -
                     fixedCosts - marketingCosts - researchExpense -
-                    storageCosts - eventDisruptionCosts
+                    storageCosts - obsolescenceCosts - eventDisruptionCosts
 
                 company.cash += operatingProfit
                 company.cumulativeRevenue += revenue
                 company.cumulativeUnitsSold += unitsSold.toLong()
                 if (operatingProfit < 0.0) company.lossStreak++ else company.lossStreak = 0
 
-                val sellThrough = if (unitsProduced == 0) 0.0
-                    else unitsSold.toDouble() / unitsProduced
+                val sellThrough = if (actualProduction == 0) 0.0
+                    else unitsSold.toDouble() / actualProduction
                 val inventoryRatio = company.inventory.toDouble() /
                     company.capacity.coerceAtLeast(1)
-                val brandChange = (if (sellThrough >= 0.90) 0.003 else -0.0015) -
-                    (if (inventoryRatio > 0.60) 0.001 else 0.0)
+                val brandChange = (if (sellThrough >= 0.92) 0.003 else -0.002) -
+                    (if (inventoryRatio > 0.45) 0.0015 else 0.0)
                 company.brandStrength = (company.brandStrength + brandChange)
-                    .coerceIn(0.10, 0.95)
+                    .coerceIn(0.08, 0.95)
 
                 quarterMetrics += CompanyQuarterResult(
                     companyId = company.id,
@@ -289,10 +356,11 @@ class SimulationEngine {
                     cash = company.cash,
                     revenue = revenue,
                     operatingProfit = operatingProfit,
-                    unitsProduced = unitsProduced,
+                    unitsProduced = actualProduction,
                     unitsSold = unitsSold,
                     inventory = company.inventory,
-                    forecastDemand = forecastDemand.toInt(),
+                    forecastDemand = forecast.forecastDemand.toInt(),
+                    actualDemand = actualDemand,
                     researchExpense = researchExpense,
                     marketShare = 0.0,
                     brandStrength = company.brandStrength,
@@ -300,13 +368,38 @@ class SimulationEngine {
                 )
             }
 
-            // A company may pivot after repeated losses if another segment has a
-            // materially better demand-to-capacity opportunity. The player remains
-            // in control of their selected strategy in this prototype.
+            val soldBySegment = MarketSegment.values().associateWith { 0 }.toMutableMap()
+            quarterMetrics.forEach { metric ->
+                soldBySegment[metric.focus] =
+                    soldBySegment.getValue(metric.focus) + metric.unitsSold
+            }
+
+            // A long spell of poor results can push an under-capitalized company
+            // into insolvency. A large balance sheet provides time to recover, but
+            // it does not make the company immune to losses.
+            val bankruptcies = mutableListOf<CompanyState>()
+            for (company in activeAtStart) {
+                if (company.cash < 0.0 ||
+                    (company.lossStreak >= 8 && company.cash < 45_000_000.0)
+                ) {
+                    company.active = false
+                    company.cash += company.inventory * company.price *
+                        company.productionCostRatio * 0.12
+                    company.inventory = 0
+                    bankruptcies += company
+                    totalBankruptcies++
+                }
+            }
+
+            // AI companies can pivot only after repeated losses and only when
+            // another segment offers materially better demand per supplier.
+            val supplierCountBySegment = MarketSegment.values().associateWith { segment ->
+                activeAtStart.count { it.active && it.focus == segment }
+            }
             if (quarter == 4) {
                 for (company in activeAtStart.filter {
-                    !it.isPlayer && it.lossStreak >= 3 && it.cash > 25_000_000.0 &&
-                        it.inventory < it.capacity * 0.30
+                    !it.isPlayer && it.active && it.lossStreak >= 3 &&
+                        it.cash > 20_000_000.0 && it.inventory < it.capacity * 0.35
                 }) {
                     tryPivot(
                         company = company,
@@ -317,27 +410,8 @@ class SimulationEngine {
                 }
             }
 
-            val newlyBankrupt = activeAtStart.filter { company ->
-                company.cash < 0.0 ||
-                    (company.lossStreak >= 8 && company.cash < 32_000_000.0)
-            }
-            newlyBankrupt.forEach { company ->
-                company.active = false
-                // Insolvency liquidates remaining stock at a steep discount.
-                company.cash += company.inventory * company.price *
-                    company.productionCostRatio * 0.18
-                company.inventory = 0
-                totalBankruptcies++
-            }
-
             val quarterSales = quarterMetrics.sumOf { it.unitsSold }
             val metricsByCompany = quarterMetrics.associateBy { it.companyId }
-            val soldBySegment = MarketSegment.values().associateWith { 0 }.toMutableMap()
-            quarterMetrics.forEach { metric ->
-                soldBySegment[metric.focus] =
-                    soldBySegment.getValue(metric.focus) + metric.unitsSold
-            }
-
             val snapshotCompanies = companies.map { company ->
                 val current = metricsByCompany[company.id]
                 if (current != null) {
@@ -364,6 +438,7 @@ class SimulationEngine {
                         unitsSold = 0,
                         inventory = company.inventory,
                         forecastDemand = 0,
+                        actualDemand = 0,
                         researchExpense = 0.0,
                         marketShare = company.latestMarketShare,
                         brandStrength = company.brandStrength,
@@ -384,18 +459,22 @@ class SimulationEngine {
                 )
             }
 
+            // Save actual segment demand for the next turn's forecasts.
+            olderSegmentDemand = previousSegmentDemand
+            previousSegmentDemand = demandBySegment
+
             val unmetDemand = segmentResults.sumOf { it.unmetDemand }
-            previousUnmetDemandRate = if (totalDemand == 0) 0.0
+            val unmetDemandRate = if (totalDemand == 0) 0.0
                 else unmetDemand.toDouble() / totalDemand
             val activeCountBeforeEntry = companies.count { it.active }
 
             // Entry is driven by actual unmet demand and falls as the market becomes
-            // crowded. maxCompanies is a safety ceiling, not the normal growth rule.
-            val entryOpportunity = (0.30 + previousUnmetDemandRate * 1.70)
-                .coerceIn(0.30, 1.35)
+            // crowded. The maximum is a safety ceiling, not the normal growth rule.
+            val entryOpportunity = (0.25 + unmetDemandRate * 1.85)
+                .coerceIn(0.20, 1.45)
             val crowding = (
                 1.0 - (activeCountBeforeEntry.toDouble() / config.maxCompanies).let { it * it } * 0.68
-            ).coerceIn(0.12, 1.0)
+                ).coerceIn(0.10, 1.0)
             val entryProbability = config.annualEntryProbability / 4.0 *
                 entryOpportunity * crowding
 
@@ -404,8 +483,7 @@ class SimulationEngine {
             ) {
                 val entrySegment = MarketSegment.values().maxBy { segment ->
                     val demand = demandBySegment.getValue(segment).toDouble()
-                    val capacity = activeAtStart
-                        .filter { it.focus == segment }
+                    val capacity = companies.filter { it.active && it.focus == segment }
                         .sumOf { it.capacity.toDouble() }
                     demand / (capacity + 1_000.0)
                 }
@@ -419,16 +497,15 @@ class SimulationEngine {
                     name = newName,
                     isPlayer = false,
                     strategy = strategy,
-                    initialCash = 82_000_000.0 + random.nextDouble(0.0, 28_000_000.0),
-                    capacityScale = 0.48,
-                    brandStrength = 0.26,
-                    researchAccuracy = 0.34 + random.nextDouble(0.0, 0.22)
+                    initialCash = 75_000_000.0 + random.nextDouble(0.0, 35_000_000.0),
+                    capacityScale = 0.45,
+                    brandStrength = 0.24,
+                    researchAccuracy = random.nextDouble(0.30, 0.58)
                 )
                 totalEntrants++
             }
 
-            // Include entrants in the same quarter snapshot, but they begin trading
-            // in the following quarter.
+            // Include entrants in this quarter's report; they start trading next quarter.
             val existingSnapshotIds = snapshotCompanies.mapTo(mutableSetOf()) { it.companyId }
             val reportCompanies = snapshotCompanies + companies
                 .filter { it.id !in existingSnapshotIds }
@@ -445,6 +522,7 @@ class SimulationEngine {
                         unitsSold = 0,
                         inventory = company.inventory,
                         forecastDemand = 0,
+                        actualDemand = 0,
                         researchExpense = 0.0,
                         marketShare = 0.0,
                         brandStrength = company.brandStrength,
@@ -522,14 +600,34 @@ class SimulationEngine {
         )
     }
 
+    private fun calculateSegmentShares(
+        companies: List<CompanyState>
+    ): Map<MarketSegment, Map<String, Double>> {
+        return MarketSegment.values().associateWith { segment ->
+            val suppliers = companies.filter { it.active && it.focus == segment }
+            if (suppliers.isEmpty()) {
+                emptyMap()
+            } else {
+                val scores = suppliers.associateWith { company ->
+                    val priceFit = (segment.referencePrice / company.price).coerceIn(0.42, 1.75)
+                    val qualityFit = 0.68 + company.quality * 0.58
+                    val brandFit = 0.80 + company.brandStrength * 0.36
+                    (priceFit * qualityFit * brandFit).coerceAtLeast(0.015)
+                }
+                val total = scores.values.sum().coerceAtLeast(0.0001)
+                scores.mapKeys { it.key.id }.mapValues { it.value / total }
+            }
+        }
+    }
+
     private fun createEvent(random: Random): ActiveEvent {
         val weights = listOf(
-            MarketEventType.RECESSION to 0.25,
+            MarketEventType.RECESSION to 0.24,
             MarketEventType.FUEL_PRICE_SHOCK to 0.18,
             MarketEventType.SUPPLY_CHAIN_CRISIS to 0.18,
             MarketEventType.EXPORT_BOOM to 0.13,
             MarketEventType.CONSUMER_BOOM to 0.13,
-            MarketEventType.SPORTS_TREND to 0.13
+            MarketEventType.SPORTS_TREND to 0.14
         )
         val pick = random.nextDouble()
         var cumulative = 0.0
@@ -539,7 +637,7 @@ class SimulationEngine {
         }.first
         return ActiveEvent(
             type = type,
-            severity = random.nextDouble(0.65, 1.35),
+            severity = random.nextDouble(0.70, 1.45),
             remainingQuarters = random.nextInt(2, 7)
         )
     }
@@ -548,18 +646,18 @@ class SimulationEngine {
         if (event == null) return 1.0
         val shock = event.severity
         return when (event.type) {
-            MarketEventType.RECESSION -> 1.0 - 0.22 * shock
-            MarketEventType.FUEL_PRICE_SHOCK -> 1.0 - 0.035 * shock
+            MarketEventType.RECESSION -> 1.0 - 0.28 * shock
+            MarketEventType.FUEL_PRICE_SHOCK -> 1.0 - 0.025 * shock
             MarketEventType.SUPPLY_CHAIN_CRISIS -> 1.0
-            MarketEventType.EXPORT_BOOM -> 1.0 + 0.20 * shock
-            MarketEventType.CONSUMER_BOOM -> 1.0 + 0.16 * shock
+            MarketEventType.EXPORT_BOOM -> 1.0 + 0.22 * shock
+            MarketEventType.CONSUMER_BOOM -> 1.0 + 0.18 * shock
             MarketEventType.SPORTS_TREND -> 1.0 + 0.025 * shock
         }
     }
 
     private fun eventSupplyMultiplier(event: ActiveEvent?): Double {
         if (event?.type != MarketEventType.SUPPLY_CHAIN_CRISIS) return 1.0
-        return (1.0 - 0.28 * event.severity).coerceIn(0.55, 0.90)
+        return (1.0 - 0.32 * event.severity).coerceIn(0.50, 0.88)
     }
 
     private fun eventPreferenceMultipliers(
@@ -571,20 +669,20 @@ class SimulationEngine {
         val strength = event.severity
         when (event.type) {
             MarketEventType.RECESSION -> {
-                result[MarketSegment.ECONOMY] = 1.0 + 0.22 * strength
-                result[MarketSegment.FAMILY] = 1.0 + 0.08 * strength
-                result[MarketSegment.SPORT] = 1.0 - 0.16 * strength
-                result[MarketSegment.PREMIUM] = 1.0 - 0.22 * strength
+                result[MarketSegment.ECONOMY] = 1.0 + 0.30 * strength
+                result[MarketSegment.FAMILY] = 1.0 + 0.10 * strength
+                result[MarketSegment.SPORT] = 1.0 - 0.24 * strength
+                result[MarketSegment.PREMIUM] = 1.0 - 0.32 * strength
             }
             MarketEventType.FUEL_PRICE_SHOCK -> {
-                result[MarketSegment.ECONOMY] = 1.0 + 0.24 * strength
-                result[MarketSegment.FAMILY] = 1.0 + 0.10 * strength
-                result[MarketSegment.SUV] = 1.0 - 0.22 * strength
-                result[MarketSegment.SPORT] = 1.0 - 0.13 * strength
+                result[MarketSegment.ECONOMY] = 1.0 + 0.32 * strength
+                result[MarketSegment.FAMILY] = 1.0 + 0.12 * strength
+                result[MarketSegment.SUV] = 1.0 - 0.28 * strength
+                result[MarketSegment.SPORT] = 1.0 - 0.18 * strength
             }
             MarketEventType.SPORTS_TREND -> {
-                result[MarketSegment.SPORT] = 1.0 + 0.75 * strength
-                result[MarketSegment.PREMIUM] = 1.0 + 0.12 * strength
+                result[MarketSegment.SPORT] = 1.0 + 0.85 * strength
+                result[MarketSegment.PREMIUM] = 1.0 + 0.14 * strength
             }
             else -> Unit
         }
@@ -618,7 +716,7 @@ class SimulationEngine {
             company.productionCostRatio = newStrategy.productionCostRatio
             company.price = target.referencePrice * newStrategy.priceMultiplier
             company.capacity = (company.capacity * 0.82).toInt().coerceAtLeast(900)
-            company.brandStrength = (company.brandStrength - 0.07).coerceAtLeast(0.10)
+            company.brandStrength = (company.brandStrength - 0.07).coerceAtLeast(0.08)
             company.lossStreak = 0
         }
     }
