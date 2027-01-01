@@ -51,6 +51,16 @@ Do not silently turn provisional numbers into final rules.
 - Preserve CSV/report outputs when they explain a change.
 - One run is not evidence of balance.
 
+## Management plan rules
+
+- Annual budgets are spending ceilings, not mandatory spending targets.
+- Quarterly budget validation must include year-to-date spending.
+- The selected market-research tier's recurring quarterly cost must be represented explicitly in the quarterly spending plan and annual research budget.
+- Manual player plans, player-approved director proposals and AI plans must use the same validator and execution mapping.
+- Rejected proposals must never produce executable orders.
+- Validation must report errors/warnings and must not silently clamp or rewrite submitted decisions.
+- Any management-plan integration that changes simulation outcomes requires fixed-seed comparison against the pre-integration baseline.
+
 ## Code quality
 
 Keep simulation-core independent from Android. Prefer immutable public results and isolated internal state. Avoid hidden randomness/global state. Name units explicitly (dollars, units/quarter, share 0..1). Avoid dependencies when Kotlin standard library is enough.

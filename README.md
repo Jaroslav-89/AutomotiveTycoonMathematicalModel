@@ -19,6 +19,8 @@ All ongoing development is integrated through the `dev` branch. Read these docum
 
 The Android app is a development laboratory first. It is not yet the final player-facing game.
 
+The simulation core also provides typed annual and quarterly management plans, proposal review, feasibility validation and a common order-preparation boundary for manual, director-approved and AI decisions. These contracts are being integrated incrementally; they do not yet replace the prototype's automatic operating formulas.
+
 ## First prototype
 
 The first prototype intentionally uses simplified and provisional rules:
