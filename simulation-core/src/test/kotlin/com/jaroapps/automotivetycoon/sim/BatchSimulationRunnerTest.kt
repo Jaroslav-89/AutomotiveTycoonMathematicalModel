@@ -15,13 +15,21 @@ class BatchSimulationRunnerTest {
             seedsPerScenario = 2,
             volatilityLevels = listOf(0.05, 0.40),
             researchLevels = listOf(MarketResearchLevel.NONE, MarketResearchLevel.PREMIUM),
-            strategies = listOf(StrategyProfile.MASS_MARKET, StrategyProfile.PREMIUM)
+            strategies = listOf(StrategyProfile.MASS_MARKET, StrategyProfile.PREMIUM),
+            directors = listOf(
+                DirectorArchetype.BALANCED,
+                DirectorArchetype.RECKLESS_PROMOTER
+            )
         )
 
         val result = BatchSimulationRunner().run(config)
 
-        assertEquals(8, result.scenarios.size)
-        assertEquals(16, result.totalRuns)
+        assertEquals(16, result.scenarios.size)
+        assertEquals(32, result.totalRuns)
+        assertEquals(
+            setOf(DirectorArchetype.BALANCED, DirectorArchetype.RECKLESS_PROMOTER),
+            result.scenarios.map { it.directorArchetype }.toSet()
+        )
         assertTrue(result.scenarios.all { it.runs == 2 })
         assertTrue(result.scenarios.all { it.playerBankruptcyRate in 0.0..1.0 })
         assertTrue(result.scenarios.all {
@@ -32,7 +40,9 @@ class BatchSimulationRunnerTest {
                 it.averagePlayerBrandAwareness in 0.0..1.0 &&
                 it.averagePlayerBrandReputation in 0.0..1.0 &&
                 it.averagePlayerBrandSatisfaction in 0.0..1.0 &&
-                it.averagePlayerBrandLoyalty in 0.0..1.0
+                it.averagePlayerBrandLoyalty in 0.0..1.0 &&
+                it.averagePlayerPeakToTroughCashDrawdown >= 0.0 &&
+                it.averagePlayerWorstQuarterlyOperatingProfit.isFinite()
         })
     }
 

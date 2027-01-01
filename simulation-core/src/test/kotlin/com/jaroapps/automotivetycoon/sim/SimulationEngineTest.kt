@@ -270,6 +270,60 @@ class SimulationEngineTest {
     }
 
     @Test
+    fun `director archetypes produce deterministic but different management outcomes`() {
+        val base = SimulationConfig(
+            years = 18,
+            startingCompanies = 8,
+            demandVolatility = 0.18,
+            annualEntryProbability = 0.0,
+            blackSwanProbabilityPerYear = 0.0,
+            randomSeed = 77123L
+        )
+        val turnaround = SimulationEngine().run(
+            base.copy(playerDirector = DirectorArchetype.TURNAROUND_SPECIALIST)
+        )
+        val reckless = SimulationEngine().run(
+            base.copy(playerDirector = DirectorArchetype.RECKLESS_PROMOTER)
+        )
+        val turnaroundRepeat = SimulationEngine().run(
+            base.copy(playerDirector = DirectorArchetype.TURNAROUND_SPECIALIST)
+        )
+
+        assertEquals(turnaround, turnaroundRepeat)
+        assertTrue(turnaround.playerFinal?.directorArchetype == DirectorArchetype.TURNAROUND_SPECIALIST)
+        assertTrue(reckless.playerFinal?.directorArchetype == DirectorArchetype.RECKLESS_PROMOTER)
+        assertTrue(turnaround.playerFinal?.cash != reckless.playerFinal?.cash)
+        assertTrue(turnaround.history.all { it.economicCycleIndex in 0.58..1.45 })
+        assertTrue(turnaround.history.all { it.inputCostIndex in 0.82..1.22 })
+    }
+
+    @Test
+    fun `long horizon market regimes change segment popularity and input costs`() {
+        val result = SimulationEngine().run(
+            SimulationConfig(
+                years = 70,
+                startingCompanies = 8,
+                demandVolatility = 0.08,
+                annualEntryProbability = 0.0,
+                blackSwanProbabilityPerYear = 0.0,
+                randomSeed = 90817L
+            )
+        )
+        val snapshots = result.history
+        val leadingSegments = snapshots.map { quarter ->
+            quarter.segments.maxBy { it.preferenceWeight }.segment
+        }.toSet()
+
+        assertTrue(snapshots.map { it.economicCycleIndex }.max() -
+            snapshots.map { it.economicCycleIndex }.min() > 0.08)
+        assertTrue(snapshots.map { it.inputCostIndex }.max() -
+            snapshots.map { it.inputCostIndex }.min() > 0.025)
+        assertTrue(snapshots.map { it.segmentTrendCycleIndex }.min() < -0.8)
+        assertTrue(snapshots.map { it.segmentTrendCycleIndex }.max() > 0.8)
+        assertTrue(leadingSegments.size >= 4, "Long-run demand leadership should rotate across segments.")
+    }
+
+    @Test
     fun `invalid configuration is rejected`() {
         val error = runCatching { SimulationConfig(years = 0) }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)

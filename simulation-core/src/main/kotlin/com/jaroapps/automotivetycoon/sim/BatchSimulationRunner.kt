@@ -12,7 +12,8 @@ data class BatchExperimentConfig(
     val strategies: List<StrategyProfile> = StrategyProfile.values().toList(),
     val annualEntryProbability: Double = 0.30,
     val blackSwanProbabilityPerYear: Double = 0.30,
-    val maxCompanies: Int = 50
+    val maxCompanies: Int = 50,
+    val directors: List<DirectorArchetype> = listOf(DirectorArchetype.BALANCED)
 ) {
     init {
         require(years in 1..200)
@@ -25,10 +26,11 @@ data class BatchExperimentConfig(
         require(annualEntryProbability in 0.0..1.0)
         require(blackSwanProbabilityPerYear in 0.0..1.0)
         require(maxCompanies >= startingCompanies)
+        require(directors.isNotEmpty())
     }
 
     val scenarioCount: Int
-        get() = volatilityLevels.size * researchLevels.size * strategies.size
+        get() = volatilityLevels.size * researchLevels.size * strategies.size * directors.size
 
     val totalRuns: Int
         get() = scenarioCount * seedsPerScenario
@@ -36,6 +38,7 @@ data class BatchExperimentConfig(
 
 data class BatchScenarioSummary(
     val strategy: StrategyProfile,
+    val directorArchetype: DirectorArchetype,
     val researchLevel: MarketResearchLevel,
     val demandVolatility: Double,
     val runs: Int,
@@ -57,7 +60,9 @@ data class BatchScenarioSummary(
     val averagePlayerBrandAwareness: Double,
     val averagePlayerBrandReputation: Double,
     val averagePlayerBrandSatisfaction: Double,
-    val averagePlayerBrandLoyalty: Double
+    val averagePlayerBrandLoyalty: Double,
+    val averagePlayerPeakToTroughCashDrawdown: Double,
+    val averagePlayerWorstQuarterlyOperatingProfit: Double
 )
 
 data class BatchExperimentResult(
@@ -75,8 +80,9 @@ class BatchSimulationRunner(
         val summaries = mutableListOf<BatchScenarioSummary>()
 
         for (strategy in config.strategies) {
-            for (researchLevel in config.researchLevels) {
-                for (volatility in config.volatilityLevels) {
+            for (director in config.directors) {
+                for (researchLevel in config.researchLevels) {
+                    for (volatility in config.volatilityLevels) {
                     val results = (0 until config.seedsPerScenario).map { seedOffset ->
                         engine.run(
                             SimulationConfig(
@@ -86,6 +92,7 @@ class BatchSimulationRunner(
                                 annualEntryProbability = config.annualEntryProbability,
                                 randomSeed = config.firstSeed + seedOffset,
                                 playerStrategy = strategy,
+                                playerDirector = director,
                                 playerResearchLevel = researchLevel,
                                 maxCompanies = config.maxCompanies,
                                 blackSwanProbabilityPerYear = config.blackSwanProbabilityPerYear
@@ -97,6 +104,7 @@ class BatchSimulationRunner(
                     val playerBankruptcies = results.count { it.playerBankrupt }
                     summaries += BatchScenarioSummary(
                         strategy = strategy,
+                        directorArchetype = director,
                         researchLevel = researchLevel,
                         demandVolatility = volatility,
                         runs = results.size,
@@ -131,8 +139,25 @@ class BatchSimulationRunner(
                         averagePlayerBrandAwareness = results.map { it.playerFinal?.brandAwareness ?: 0.0 }.average(),
                         averagePlayerBrandReputation = results.map { it.playerFinal?.brandReputation ?: 0.0 }.average(),
                         averagePlayerBrandSatisfaction = results.map { it.playerFinal?.brandSatisfaction ?: 0.0 }.average(),
-                        averagePlayerBrandLoyalty = results.map { it.playerFinal?.brandLoyalty ?: 0.0 }.average()
+                        averagePlayerBrandLoyalty = results.map { it.playerFinal?.brandLoyalty ?: 0.0 }.average(),
+                        averagePlayerPeakToTroughCashDrawdown = results.map { result ->
+                            var peak = 0.0
+                            var worstDrawdown = 0.0
+                            result.history.forEach { quarter ->
+                                peak = max(peak, quarter.playerCash)
+                                if (peak > 0.0) {
+                                    worstDrawdown = max(worstDrawdown, (peak - quarter.playerCash) / peak)
+                                }
+                            }
+                            worstDrawdown
+                        }.average(),
+                        averagePlayerWorstQuarterlyOperatingProfit = results.map { result ->
+                            result.history.mapNotNull { quarter ->
+                                quarter.companies.firstOrNull { it.isPlayer }?.operatingProfit
+                            }.minOrNull() ?: 0.0
+                        }.average()
                     )
+                    }
                 }
             }
         }
