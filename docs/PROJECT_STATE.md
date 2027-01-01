@@ -1,218 +1,196 @@
 # Project State
 
-**Последнее обновление:** 2027-01-01  
-**Репозиторий:** https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel  
-**Интеграционная ветка:** `dev`  
-**Предыдущая рабочая ветка:** `feature/market-dynamics-and-batch-lab`
-**Текущая рабочая ветка:** `feature/segmented-demand-and-product-lifecycle`
-**Stacked Draft PR:** ещё не создан; целевая база — `feature/market-dynamics-and-batch-lab`  
-**Draft PR:** https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/1  
-**HEAD перед финальным обновлением состояния:** `112469bfc84ec2be7d2e5ef46a34ad7e54e3601e`
+Last updated: 2027-01-01
 
-## Инструкция для нового чата
+## Repository and branch structure
 
-1. Сначала изучить `README.md`, `docs/GAME_DESIGN.md`, `docs/TECHNICAL_ARCHITECTURE.md`, `docs/DEVELOPMENT_WORKFLOW.md`, `docs/MARKET_MODEL_EXPERIMENTS.md` и этот файл.
-2. Проверить GitHub: ветку `dev`, feature-ветку, PR #1, последние коммиты и CI.
-3. Не повторять вопросы, уже решённые в документации.
-4. Все новые задачи делать в отдельной feature-ветке от актуальной `dev`, затем PR в `dev`.
-5. После каждой задачи обновлять проектное состояние и соответствующие документы.
-6. Всегда разделять подтверждённые результаты, гипотезы и открытые вопросы. Не утверждать, что build/test прошли, пока не проверен CI или локальный лог.
+Repository: Jaroslav-89/AutomotiveTycoonMathematicalModel
 
-## Видение и принятые решения
+Integration branch: dev.
 
-- Automotive Tycoon — пошаговый Android-тайкун про автомобильную компанию и динамичный рынок.
-- Четыре квартала составляют игровой год; реальные календарные даты не используются.
-- Основная стратегическая глубина создаётся взаимодействием спроса, предложения, конкуренции, финансов, исследований и производства.
-- Рынок должен развиваться независимо от игрока: спрос и покупательская способность меняются, компании входят на рынок, растут, ошибаются, банкротятся и поглощают друг друга.
-- Стратегии не должны иметь единственного победителя на всех горизонтах.
-- Kotlin/JVM используется для независимого от Android экономического ядра.
-- Android исследовательская панель сделана на Jetpack Compose и запускает тот же simulation core.
-- Все эксперименты используют фиксируемый random seed.
-- `dev` — интеграционная ветка; PR #1 остаётся Draft и не слит.
+Current feature branch: feature/segmented-demand-and-product-lifecycle.
 
-## Архитектура репозитория
+Draft PR #1: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/1
+- Base: dev.
+- Head: feature/market-dynamics-and-batch-lab.
+- Contains the initial market dynamics, forecasting, events, inventory and batch simulation foundation.
 
-- `simulation-core`: предметные модели, макроэкономика, сегменты, компании, прогнозы, производство, продажи, запасы, финансы и рыночные события.
-- `simulation-runner`: одиночные и пакетные JVM-эксперименты, экспорт CSV.
-- `app`: Android Compose Simulation Lab для параметров и графиков.
-- `.github/workflows/ci.yml`: JVM tests, 25-летняя матрица, 100-летняя матрица, Android APK и загрузка артефактов.
-- `docs/GAME_DESIGN.md`: решения по игровому дизайну.
-- `docs/TECHNICAL_ARCHITECTURE.md`: модульные границы и данные.
-- `docs/MARKET_MODEL_EXPERIMENTS.md`: гипотезы, реальные экспериментальные результаты и дальнейшие тесты.
-- `docs/DEVELOPMENT_WORKFLOW.md`: branch strategy и обязательные проверки.
+Draft PR #2: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/2
+- Base: feature/market-dynamics-and-batch-lab (stacked on PR #1).
+- Head: feature/segmented-demand-and-product-lifecycle.
+- Contains segmented buyer budgets, price affordability, specialization learning, product lifecycle and segment-sensitive economic tuning.
 
-## Текущая модель рынка (прототип 0.5)
+Both PRs intentionally remain Draft. Do not merge either PR without explicit user approval. Do not branch the follow-up feature from stale dev while PR #1 is not merged; use the current stacked branch when extending this work. After PR #1 is merged into dev, retarget PR #2 to dev and rerun CI.
 
-- Пять сегментов: budget, family, SUV, sport, premium.
-- Общий индекс покупательской способности меняется с инерцией и случайными макроэкономическими движениями.
-- Предпочтения сегментов дрейфуют постепенно.
-- Временные положительные/отрицательные события: recession, fuel-price shock, supply-chain crisis, export boom, consumer boom, sports trend.
-- Компания строит прогноз на основе наблюдений прошлых двух кварталов, а не текущего фактического спроса.
-- Производственный план фиксируется до того, как текущий квартал получает новые макроусловия и неожиданные события.
-- В квартале рассчитывается actual demand, реальное производство с учётом шоков поставок, продажи и остатки.
-- `MarketResearchLevel` уменьшает диапазон ошибки прогноза, но не делает его идеальным; за исследование взимается квартальная плата.
-- Складские остатки вызывают расходы на хранение/устаревание; постоянные расходы и длительные убытки могут привести к банкротству.
-- AI может менять рыночный фокус после устойчивых убытков.
-- Вход новых производителей зависит от неудовлетворённого спроса и насыщенности рынка.
-- Это всё ещё прототип одной модели на компанию; кредиты, IPO, холдинги, собственные компоненты и полноценный продуктовый lifecycle ещё не реализованы.
+Latest fully validated CI run: #53146297683
+https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53146297683
 
-## Android Simulation Lab
+Validated source/CI commit: 1f7694021d9c8d6bfe2812f45e6b9f03af4e2e87.
+The run completed successfully: JVM tests, 25-year matrix (360 runs), expanded 100-year matrix (216 runs), Android debug APK and artifact upload.
 
-Панель позволяет задавать:
-- длительность симуляции;
-- число стартовых компаний;
-- базовый объём рынка в покупателях за квартал;
-- начальный капитал игрока;
-- стратегию игрока;
-- уровень платного исследования;
-- волатильность спроса;
-- вероятность крупных рыночных событий;
-- random seed.
+## Project architecture
 
-Результаты:
-- активные компании, новые фирмы и банкротства;
-- денежный остаток и продажи игрока;
-- суммарные денежные остатки всех активных компаний отрасли;
-- отдельный график денег игрока и отрасли;
-- изменения числа компаний;
-- история крупных событий;
-- складские запасы и ошибка прогноза.
+- simulation-core: deterministic Kotlin/JVM economic simulation.
+- simulation-runner: CLI single-run and batch scenario execution; writes CSV summaries.
+- app: Android Jetpack Compose Simulation Lab for internal simulation inspection.
+- Four quarters per game year.
 
-График отрасли показывает cash balances активных компаний, а не стоимость заводов, брендов или капитализацию.
+The Android app is currently a Simulation Lab, not the finished tycoon gameplay interface.
 
-## Подтверждённые CI результаты
+## Current economic model: prototype 0.6.3
 
-### Успешный кодовый baseline — commit `fb28de2e6a14299712cfce1ca7fd7bc8476b2207`
+### Buyers, segment preferences and budgets
 
-Оба workflow завершились успешно:
-- Push workflow #76: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53138618736
-- PR workflow #77: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53138627030
+The market has three separately modeled components:
 
-Каждый workflow успешно выполнил:
-1. JVM unit tests;
-2. 25-летнюю матрицу на 360 запусков;
-3. 100-летнюю матрицу на 72 запуска;
-4. Android debug APK;
-5. artifact upload.
+1. Potential buyer volume: base quarterly buyers multiplied by marketSizeIndex and event demand multiplier. marketSizeIndex follows a noisy multi-year cycle (24–40 quarters), mean reversion and bounds 0.68–1.32. It is independent of household purchasing power.
+2. Segment preferences: evolving weights allocate the potential buyer pool to ECONOMY, FAMILY, SUV, SPORT and PREMIUM. They respond to trends/events and to household income.
+3. Buyer budgets: each segment has its own buyer budget multiplier and local budget index; the common purchasingPower index affects the money available to households, not the potential buyer count.
 
-После этого в feature-ветке менялась только документация/описание PR; кодовая часть не менялась.
+Average buyer budget per segment:
+referencePrice × buyerBudgetMultiplier × purchasingPower × segmentBudgetIndex.
 
-### Фактические результаты 25-летней матрицы
+The segment weights also include a bounded buyerIncomeSensitivity factor. When purchasing power falls, ECONOMY/FAMILY gain relative share; SPORT/PREMIUM gain share as household budgets expand. Buyer volume itself remains a separate market cycle.
 
-- 360 запусков: 6 стратегий × 4 исследования × 3 уровня волатильности × 5 seed.
-- Банкротств игрока: 2/360 (0.56%).
-- В среднем: 3.39 банкротства всех компаний, 6.92 крупных события и 5.72 новых участника на прогон.
-- Медианное число действующих компаний на финале — 12.2; медианный остаток непроданных машин — около 691.
-- Медианные деньги игрока: MASS_MARKET ~$575m; FAMILY ~$1.18bn; SUV ~$1.29bn; SPORT ~$2.11bn; PREMIUM ~$3.33bn; NICHE ~$1.07bn.
-- Медианная относительная ошибка прогноза: NONE ~40.4%, BASIC ~29.9%, ADVANCED ~19.2%, PREMIUM ~12.5%.
+### Price affordability
 
-### Фактические результаты 100-летней матрицы
+Average offer price is weighted by the production capacity of active companies in each segment. The effective share of potential buyers who can proceed at that price is estimated with a logistic distribution approximation:
 
-- 72 запуска: 6 стратегий × 4 исследования × один уровень волатильности (0.25) × 3 seed.
-- Банкротств игрока: 0/72.
-- В среднем: 20.11 банкротства всех компаний, 26.06 новых участников и 22.44 крупных события на прогон.
-- Среднее финальное количество активных компаний — 15.94; средние непроданные запасы — около 936 единиц.
-- Медианные деньги игрока: MASS_MARKET ~$2.68bn; FAMILY ~$5.60bn; SUV ~$6.38bn; NICHE ~$4.38bn; SPORT ~$9.26bn; PREMIUM ~$15.02bn.
-- Медианная относительная ошибка прогноза: NONE ~40.4%, BASIC ~30.1%, ADVANCED ~19.2%, PREMIUM ~12.1%.
+affordability = 1 / (1 + exp(4 × priceElasticity × (offerPrice / averageBuyerBudget - 1))).
 
-Полная история и интерпретация: `docs/MARKET_MODEL_EXPERIMENTS.md`.
+This is a distribution approximation: the average budget is the centre of heterogeneous household budgets, not a universal hard cutoff. The effective number of buyers is potential buyers × affordability. If no manufacturer offers a product in a segment, potential demand is preserved so new entrants can be attracted.
 
-## Главный открытый балансировочный вопрос
+### Segment economics in latest code
 
-PREMIUM остаётся существенно прибыльнее других стратегий на 25- и 100-летнем горизонте. Анализ формул выявил вероятную структурную причину: цена участвует в привлекательности и распределении покупателей между компаниями, но общий объём покупателей сегмента пока не сокращается, когда средняя цена в сегменте становится слишком высокой.
+| Segment | Buyer budget multiplier | Fixed overhead | Product development | Income sensitivity | Price elasticity | Design ageing/q |
+|---|---:|---:|---:|---:|---:|---:|
+| ECONOMY | 1.00 | 0.90 | 0.85 | -1.00 | 1.75 | 0.006 |
+| FAMILY | 1.06 | 1.00 | 1.00 | -0.45 | 1.45 | 0.007 |
+| SUV | 1.10 | 1.10 | 1.15 | 0.05 | 1.20 | 0.009 |
+| SPORT | 1.22 | 1.30 | 1.65 | 0.65 | 1.00 | 0.014 |
+| PREMIUM | 1.30 | 1.55 | 2.05 | 1.00 | 0.70 | 0.015 |
 
-Следующий экономический эксперимент:
-1. Добавить сегментную ценовую эластичность/affordability multiplier: слишком высокая средняя цена уменьшает общий объём покупателей; PREMIUM менее эластичен, но не полностью неэластичен.
-2. Добавить старение модели и постепенное снижение её привлекательности.
-3. Учесть регулярные расходы на обновление поколения и поддержание премиального позиционирования.
-4. Проверить усиление конкурентов и технологические сдвиги.
-5. Сравнить те же фиксированные seed в 25- и 100-летних матрицах.
+Strategy production cost ratios:
+- MASS_MARKET: 0.89
+- FAMILY: 0.92
+- SUV: 0.94
+- SPORT: 0.98
+- PREMIUM: 1.00
+- NICHE: 0.91
 
-Не исправлять дисбаланс искусственным повышением частоты банкротств. Банкротство должно быть следствием спроса, неправильных решений, долгов и отсутствия ликвидности.
+The mass-market strategy has an economy-of-scale cost advantage. SPORT/PREMIUM have greater product complexity, model-development and fixed costs. These coefficients remain experimental.
 
-## Последние CI после документальных обновлений
+### Specialization and product lifecycle
 
-На текущем HEAD `ef92dbe82e3939901378c51f2da17423ccfcf718` GitHub Actions запустил повторные workflow:
-- Push run #82: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53139183931
-- PR run #83: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53139185892
+- Segment experience accrues from actual sales relative to a capacity benchmark, not merely from elapsed time.
+- Experience has diminishing returns, increases effective quality up to a cap and lowers effective production costs up to a cap.
+- Model attractiveness decays with model age; decay is faster in SPORT/PREMIUM.
+- The prototype automatically funds a facelift around model age 16 quarters and a full-generation update around 24 quarters, subject to a liquidity reserve. If cash is insufficient, the model keeps ageing.
+- Full-generation/facelift costs are scaled by the segment product-development multiplier and included in operating profit.
+- This is automatic prototype behavior. A later gameplay iteration should expose player choices for timing and depth of model updates.
 
-Они повторно проверяют те же тесты и матрицы после doc-only обновлений. Предыдущий кодовый baseline на commit `fb28de2` прошёл все этапы успешно. Проверить состояние этих двух run перед следующим code PR.
+## Research and forecasting
 
-## Следующие задачи
+Research levels: NONE, BASIC, ADVANCED, PREMIUM. Research improves noisy player demand forecasts; it reduces forecast error but does not guarantee success.
 
-1. Реализовать segment-level affordability / price elasticity.
-2. Добавить product lifecycle, старение и обновление моделей.
-3. Учесть расходы на разработку/refresh и премиальную сложность.
-4. Добавить отдельные тесты на нулевой спрос, недоступные цены и насыщенный рынок.
-5. Запустить прежние 25- и 100-летние матрицы на тех же seed; сравнить median cash, bankruptcies, entrants, inventory и MAPE.
-6. После проверки следующей итерации обновить GDD/architecture/experiment log и только потом рассматривать снятие Draft PR.
+The latest CI MAPE averages:
+- 25-year matrix: NONE 43.3%, BASIC 32.9%, ADVANCED 21.4%, PREMIUM 15.8%.
+- 100-year matrix: NONE 41.4%, BASIC 31.1%, ADVANCED 20.1%, PREMIUM 13.6%.
 
+The Simulation Lab displays potential buyers, effective buyers, budgets by segment, affordability, model refresh count and specialist experience.
 
-## Следующая итерация: модель 0.6 — разделённый покупательский рынок и жизненный цикл продукта
+## Confirmed experiment results
 
-Работа ведётся в stacked feature-ветке feature/segmented-demand-and-product-lifecycle, основанной на Draft PR #1 (ветка feature/market-dynamics-and-batch-lab). Не менять dev напрямую и не сливать PR автоматически.
+All figures below are medians/averages from batch-summary CSVs, not single simulation runs.
 
-### Реализовано в коде (пока ожидает CI)
-- Разделены потенциальные покупатели, распределение по сегментам и бюджеты покупателей.
-- Добавлен независимый многолетний цикл числа потенциальных покупателей с mean reversion и шумом.
-- Добавлена отдельная динамика располагаемого бюджета для каждого сегмента.
-- Добавлена сегментная ценовая эластичность: средняя цена предложения относительно бюджета уменьшает фактическое число покупателей; Premium менее эластичен, но не полностью неэластичен.
-- При отсутствии предложений потенциальный рынок сегмента не уничтожается.
-- Добавлено накопление специализации от фактических продаж: ограниченный рост эффективного качества и снижение себестоимости с убывающей отдачей.
-- Добавлено старение привлекательности модели, промежуточный рестайлинг и более дорогое обновление поколения, расходы включаются в operating profit.
-- Результаты квартала и финальное состояние компании содержат данные о бюджете, доступности, возрасте модели, расходах/количестве обновлений и опыте специализации.
-- Simulation Lab выводит потенциальных/активных покупателей, бюджет по каждому сегменту, доступность по цене, обновления модели и опыт компании.
-- Batch CSV расширен показателями покупательского рынка и lifecycle.
-- Добавлены unit tests для ценовой эластичности, нижнего предела устаревания, кривой специализации, отдельных бюджетов и обновлений модели.
+### 25-year matrix — 360 simulations
 
-### Предварительные, не окончательные коэффициенты
-- Количество покупателей: целевой волновой индекс амплитудой около 12%, период выбирается в диапазоне 24–40 кварталов и дополнен mean reversion/noise.
-- Индексы сегментных бюджетов ограничены 0.70–1.40; общий purchasingPower отражает общий экономический бюджет.
-- Ценовая эластичность задаётся отдельно для каждого сегмента (PREMIUM ниже массовых сегментов, но >0).
-- Привлекательность модели снижается по сегментной скорости устаревания с нижним пределом 0.48.
-- Опыт специализации накапливается в зависимости от объёма фактических продаж, даёт убывающую/ограниченную отдачу.
-- Full-generation refresh может срабатывать после 24 кварталов, facelift — промежуточно при 16 кварталах; обновление зависит от доступной ликвидности.
-- Все перечисленные коэффициенты экспериментальные, проверяются матрицами, не финальный баланс.
+| Strategy | Median player cash | Player bankruptcies |
+|---|---:|---:|
+| MASS_MARKET | $0.559bn | 0/60 |
+| FAMILY | $1.132bn | 0/60 |
+| SUV | $0.815bn | 0/60 |
+| SPORT | $0.579bn | 8/60 |
+| PREMIUM | $0.945bn | 18/60 |
+| NICHE | $0.987bn | 0/60 |
 
-### Ожидающие проверки
-- GitHub Actions для JVM unit tests.
-- 25-летняя матрица (360 запусков).
-- 100-летняя матрица (72 запуска).
-- Android debug APK build.
-- Анализ новых CSV: динамика денежных остатков всех стратегий, банкротства, число entrants/exits, запасы, покупатели, бюджеты, частота refresh и forecast MAPE.
-- Сравнение с зафиксированными результатами версии 0.5.
-- После получения CI обновить этот файл с точными фактическими результатами, создать Draft PR #2 в сторону ветки PR #1.
+Across the 12 research × volatility cells, leadership changes:
+- FAMILY wins 6 cells.
+- NICHE wins 4 cells.
+- PREMIUM wins 2 cells.
 
-### Следующий шаг после CI
-Сначала устранить ошибки сборки/тестов, если они возникнут. Затем проверить, что premium dominance снизилась без искусственного выравнивания стратегий и что массовая/нишeвая специализация остаются экономически возможны. При необходимости корректировать только экономически обоснованные механизмы и повторно прогонять те же матрицы seed.
+By volatility, FAMILY leads at 0.05 and 0.25; NICHE leads at 0.45. MASS_MARKET survives all 60 standard scenarios. PREMIUM has a substantial short/medium-horizon risk in this matrix (30% player bankruptcies), despite strong upside among survivors.
 
+Other 25-year market averages:
+- all-company bankruptcies: 7.82/run;
+- entrants: 6.01/run;
+- active companies in final snapshot: 8.19;
+- unsold industry inventory: 4,044 units;
+- potential buyers: 96,282/quarter;
+- total potential buyer budget: about $4.02bn/quarter.
 
-### Результаты первичного прогона модели 0.6 (CI run 53143420468)
+### 100-year matrix — 216 simulations
 
-- JVM unit tests: PASS.
-- 25-year matrix: PASS, 360 runs.
-- 100-year matrix: PASS, 72 runs.
-- Android debug APK: PASS.
-- Игрок не обанкротился ни в одном из 432 стандартных сценариев.
-- Медианный cash PREMIUM оставался примерно в 3.3–3.8 раза выше MASS_MARKET на 25/100 лет.
+The matrix now covers 3 volatility levels (0.05, 0.25, 0.45), 4 research levels, 6 strategies and 3 seeds per cell.
 
-Это технически успешный, но не сбалансированный эксперимент. Обнаружено, что первая affordability-кривая слишком мягкая: при средней цене, равной среднему бюджету, она оставляла всех потенциальных покупателей в рынке. Выполняется следующий эксперимент — логистическое распределение бюджетов покупателей. Не считать коэффициенты и баланс модели 0.6 окончательными.
+| Strategy | Median player cash | Player bankruptcies |
+|---|---:|---:|
+| MASS_MARKET | $1.437bn | 0/36 |
+| FAMILY | $2.702bn | 0/36 |
+| SUV | $2.504bn | 0/36 |
+| SPORT | $0.002bn | 24/36 |
+| PREMIUM | $4.402bn | 1/36 |
+| NICHE | $2.021bn | 0/36 |
 
-PR #2 создан как Draft и основан на PR #1: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/2
+PREMIUM has the highest median cash across each 100-year volatility band, but its relative lead narrows at high volatility (at volatility 0.45: PREMIUM $3.478bn vs SUV $3.091bn and FAMILY $2.703bn). SPORT is too fragile in its current higher-volume/higher-cost configuration (24/36 bankruptcies). NICHE, which operates in the SPORT segment with lower scale and cost, remains viable; this is evidence that focused single-segment play can work, but the mainstream SPORT profile needs further review.
 
+Other 100-year averages:
+- all-company bankruptcies: 21.67/run;
+- entrants: 20.00/run;
+- active companies in final snapshot: 8.32;
+- unsold industry inventory: 2,373 units;
+- potential buyers: 98,125/quarter;
+- total potential buyer budget: about $4.17bn/quarter.
 
-### Результаты логистической affordability и следующий эксперимент
+## Interpretation and known limitations
 
-CI run 53144139343 прошёл: JVM tests, 25-year matrix 360, 100-year matrix 72, Android APK — PASS.
+The current model has materially improved versus prototype 0.5:
+- Buyer count, buyer budgets and segment shares are independent state variables.
+- Price affordability changes the size of effective demand, not only market share.
+- Market preferences shift with income, producing different winners across 25-year volatility/research scenarios.
+- MASS_MARKET, FAMILY, SUV and NICHE survive all standard 100-year scenarios in this test matrix.
+- Bankruptcies now occur through economics, not random bankruptcy percentages.
 
-Логистическая функция увеличила разброс результатов и вернула риск игроку:
-- 25 лет: MASS_MARKET — 1/60 банкротств, SPORT — 5/60, NICHE — 1/60; Premium cash median приблизительно в 5.4 раза выше mass-market.
-- 100 лет: MASS_MARKET обанкротился в 12/12 стандартных сценариев; остальные стратегии сохранили положительную ликвидность. PREMIUM — около $5.41 млрд медианного cash, SPORT — $2.54 млрд, NICHE — $2.44 млрд, FAMILY — $1.64 млрд, SUV — $1.48 млрд.
-- Среднее число банкротств всех компаний: около 3.63 за 25 лет и 17.58 за 100 лет.
+It is not final balance:
+- PREMIUM remains strongest by median capital on 100-year horizons, although it is not the leader in most 25-year scenarios and has meaningful 25-year bankruptcy risk.
+- SPORT strategy is too fragile (two-thirds of 100-year scenarios bankrupt). Review its scale/price/cost assumptions without removing its faster product ageing or specialized character.
+- The 100-year matrix has only three seeds per research × volatility × strategy cell; treat rankings as a strong diagnostic, not final statistical proof.
+- Buyer income sensitivity and segment affordability are approximations, not a micro-simulation of each household's income distribution.
+- Player pricing/production planning are still largely automated in this lab. The full game should expose deliberate player choices and forecasts.
 
-Следующая калибровка изменяет стартовые бюджеты по сегментам и экономическую структуру затрат:
-- mass-market production cost ratio снижен до 0.89, а fixed overhead / product development multipliers — ниже;
-- sport/premium имеют более высокие production cost ratios, fixed overhead и расходы на разработку/обновление;
-- начальные бюджеты покупателей в более дорогих сегментах выше.
+## Next tasks
 
-Цель — не обнулить банкротства и не выровнять cash всех стратегий, а вернуть массовому производителю возможность долгосрочного выживания через scale/cost advantage без устранения рисков ошибочной стратегии. Численные результаты этой калибровки ещё не получены.
+1. Review SPORT strategy fragility and PREMIUM long-run cash advantage; tune only through explicit economic mechanisms, then rerun both matrices.
+2. Add player-facing segment trend/buyer-budget forecasts with research-dependent uncertainty, so the player can choose a market segment and estimate production.
+3. Expose player choices for price, production volume, marketing and model refresh timing in a future gameplay iteration.
+4. Only after the market model is stable, design bankruptcy recovery/continuation systems (restructuring, asset sale, investor, restart, etc.).
+
+Do not add arbitrary bankruptcy probabilities to force outcomes. Preserve deterministic seed reproduction.
+
+## Commands and CI
+
+25-year matrix:
+~~~bash
+./gradlew :simulation-runner:run --args="batch 25 10 1 5 0.05,0.25,0.45 0.30 batch-summary-25y.csv"
+~~~
+
+100-year matrix:
+~~~bash
+./gradlew :simulation-runner:run --args="batch 100 10 1001 3 0.05,0.25,0.45 0.30 batch-summary-100y.csv"
+~~~
+
+CI run #53146297683 completed successfully and published the debug APK plus both CSV reports. Artifact archive expires 2027-04-01. Use the run's uploaded artifact for current build/results.
+
+## Instructions for the next development session
+
+Read README.md, docs/GAME_DESIGN.md, docs/TECHNICAL_ARCHITECTURE.md, docs/MARKET_MODEL_EXPERIMENTS.md and this file first. Check GitHub branch/PR status before changing code. Continue from feature/segmented-demand-and-product-lifecycle. Keep PR #2 Draft and do not merge. Make changes in scoped commits, run JVM tests and both matrices, inspect CSVs, and update this file plus MARKET_MODEL_EXPERIMENTS.md after each completed experiment.
