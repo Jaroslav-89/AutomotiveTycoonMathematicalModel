@@ -519,6 +519,7 @@ class SimulationEngine {
                     companyName = company.name,
                     isPlayer = company.isPlayer,
                     focus = company.focus,
+                    operatingSegment = company.focus,
                     cash = company.cash,
                     revenue = revenue,
                     operatingProfit = operatingProfit,
@@ -603,6 +604,7 @@ class SimulationEngine {
                         marketShare = marketShare,
                         inventory = company.inventory,
                         isActive = company.active,
+                        focus = company.focus,
                         cash = company.cash
                     )
                 } else {

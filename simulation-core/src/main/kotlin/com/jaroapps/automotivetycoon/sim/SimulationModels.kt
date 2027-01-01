@@ -152,6 +152,8 @@ data class CompanyQuarterResult(
     val isActive: Boolean,
     /** True when this company actually traded and generated this quarter's P&L. */
     val operatedThisQuarter: Boolean = false,
+    /** Segment that generated this quarter's P&L; focus may already reflect a Q4 pivot. */
+    val operatingSegment: MarketSegment = focus,
     val modelAgeQuarters: Int = 0,
     val modelRefreshExpense: Double = 0.0,
     val modelRefreshCount: Int = 0,

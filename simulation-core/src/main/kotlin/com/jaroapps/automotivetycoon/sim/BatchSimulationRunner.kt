@@ -283,7 +283,7 @@ class BatchSimulationRunner(
 
                 if (company.operatedThisQuarter) {
                     val accumulator = accumulators.getOrPut(
-                        EpochSegmentKey(epochStartYear, company.focus)
+                        EpochSegmentKey(epochStartYear, company.operatingSegment)
                     ) { EpochSegmentAccumulator() }
                     accumulator.aiActiveCompanyQuarters++
                     accumulator.aiRevenue += company.revenue
