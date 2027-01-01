@@ -76,10 +76,10 @@ class SimulationEngine {
         // Forecasts use observed demand from prior quarters, never the current
         // quarter's realized demand. Initial demand is the only prior information
         // available during the first turn.
-        var olderSegmentDemand = MarketSegment.values().associateWith { segment ->
+        var olderSegmentDemand: Map<MarketSegment, Int> = MarketSegment.values().associateWith { segment ->
             (config.baseQuarterlyDemand * segment.initialDemandWeight).toInt()
         }
-        var previousSegmentDemand = olderSegmentDemand.toMutableMap()
+        var previousSegmentDemand: Map<MarketSegment, Int> = olderSegmentDemand
 
         fun createCompany(
             name: String,
