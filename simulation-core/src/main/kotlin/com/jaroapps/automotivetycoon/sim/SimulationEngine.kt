@@ -531,6 +531,7 @@ class SimulationEngine {
                     marketShare = 0.0,
                     brandStrength = company.brand.overallStrength,
                     isActive = true,
+                    operatedThisQuarter = true,
                     modelAgeQuarters = company.modelAgeQuarters,
                     modelRefreshExpense = forecast.modelRefreshExpense,
                     modelRefreshCount = company.modelRefreshCount,
@@ -602,7 +603,6 @@ class SimulationEngine {
                         marketShare = marketShare,
                         inventory = company.inventory,
                         isActive = company.active,
-                        focus = company.focus,
                         cash = company.cash
                     )
                 } else {

@@ -150,6 +150,8 @@ data class CompanyQuarterResult(
     val marketShare: Double,
     val brandStrength: Double,
     val isActive: Boolean,
+    /** True when this company actually traded and generated this quarter's P&L. */
+    val operatedThisQuarter: Boolean = false,
     val modelAgeQuarters: Int = 0,
     val modelRefreshExpense: Double = 0.0,
     val modelRefreshCount: Int = 0,

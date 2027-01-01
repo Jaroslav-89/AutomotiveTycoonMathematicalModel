@@ -47,7 +47,7 @@ Requirements: JDK 17, Android SDK platform 37.0 (Build Tools 36.0.0), and the Gr
 
 Single-run arguments: years, starting companies, demand volatility (0.0–0.5), random seed, and optional research level (`NONE`, `BASIC`, `ADVANCED`, `PREMIUM`). The runner writes `simulation-report.csv`.
 
-Batch arguments: `batch <years> <companies> <firstSeed> <seedsPerScenario> <comma-separated-volatilities> <annualBlackSwanProbability> [output.csv]`. The batch runner crosses every player strategy with all research levels, supplied volatility levels, and a reproducible seed range. It reports bankruptcy, cash, entry/exit, inventory, market events, forecast MAPE, potential buyers, aggregate buyer budgets, model age/refreshes and specialist experience. CI runs a 25-year balance matrix (360 runs) and an expanded 100-year strategy-persistence matrix (216 runs across low, medium and high volatility), then uploads both CSV reports.
+Batch arguments: `batch <years> <companies> <firstSeed> <seedsPerScenario> <comma-separated-volatilities> <annualBlackSwanProbability> [summary.csv] [directors] [researchLevels] [epochs.csv]`. The batch runner crosses the requested strategy, director, research, volatility and seed dimensions. It reports player outcomes and a second decade-by-segment CSV with AI-only operating profitability, profitable company-quarter share, market preference, AI focus changes and bankruptcies. CI runs the 25-year matrix (360 runs), 100-year persistence matrix (216 runs), and a management matrix (1,260 runs, five seeds per cell).
 
 ## Important
 
@@ -67,7 +67,7 @@ The next implementation slice separates brand awareness, reputation, customer sa
 
 ## Director management and long-term market cycles (prototype 0.8.0 development)
 
-The simulation now introduces directors with seven management traits. Their skills affect demand forecasting, inventory policy, operating costs, product-refresh decisions, marketing effectiveness, pricing responses and AI strategy pivots. Long-term economic, input-cost and segment-preference cycles gradually change the external environment. Batch output also records cash drawdowns and the worst quarterly operating result so successful firms' difficult periods can be measured. The current branch is an experimental feature and requires CI/market-matrix validation before its coefficients are treated as calibrated.
+The simulation now introduces directors with seven management traits. Their skills affect demand forecasting, inventory policy, operating costs, product-refresh decisions, marketing effectiveness, pricing responses and AI strategy pivots. Long-term economic, input-cost and segment-preference cycles gradually change the external environment. Batch output also records cash drawdowns and the worst quarterly operating result so successful firms' difficult periods can be measured. The current branch is an experimental feature and requires CI/market-matrix validation before its coefficients are treated as calibrated. Management validation now uses five seeds per scenario cell and a decade-by-segment AI profitability/pivot report.
 
 
 

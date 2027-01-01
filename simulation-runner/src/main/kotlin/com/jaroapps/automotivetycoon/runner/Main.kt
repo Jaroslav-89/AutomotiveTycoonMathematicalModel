@@ -111,6 +111,12 @@ private fun runBatch(args: List<String>) {
         ?: listOf(0.05, 0.25, 0.45)
     val blackSwanProbability = args.getOrNull(5)?.toDoubleOrNull() ?: 0.30
     val outputFileName = args.getOrNull(6) ?: "batch-summary.csv"
+    val epochOutputFileName = args.getOrNull(9) ?: run {
+        val extensionIndex = outputFileName.lastIndexOf('.')
+        val stem = if (extensionIndex > 0) outputFileName.substring(0, extensionIndex)
+        else outputFileName
+        "$stem-epochs.csv"
+    }
     val directors = args.getOrNull(7)?.split(',')?.mapNotNull { name ->
         DirectorArchetype.values().firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
     }?.takeIf { it.isNotEmpty() } ?: listOf(DirectorArchetype.BALANCED)
@@ -187,6 +193,36 @@ private fun runBatch(args: List<String>) {
         }
     })
 
+    val epochCsv = File(epochOutputFileName)
+    epochCsv.writeText(buildString {
+        appendLine(
+            "epoch_start_year,epoch_end_year,segment,ai_active_company_quarters,ai_revenue," +
+                "ai_operating_profit,average_ai_operating_profit_per_company_quarter," +
+                "ai_operating_margin,profitable_ai_company_quarter_rate," +
+                "average_market_preference_weight,ai_pivots_into_segment," +
+                "ai_pivots_out_of_segment,ai_bankruptcies"
+        )
+        result.epochSegments.forEach { row ->
+            appendLine(
+                listOf(
+                    row.epochStartYear,
+                    row.epochEndYear,
+                    row.segment.name,
+                    row.aiActiveCompanyQuarters,
+                    row.aiRevenue,
+                    row.aiOperatingProfit,
+                    row.averageAiOperatingProfitPerCompanyQuarter,
+                    row.aiOperatingMargin,
+                    row.profitableAiCompanyQuarterRate,
+                    row.averageMarketPreferenceWeight,
+                    row.aiPivotsIntoSegment,
+                    row.aiPivotsOutOfSegment,
+                    row.aiBankruptcies
+                ).joinToString(",")
+            )
+        }
+    })
+
     val totalPlayerRuns = result.scenarios.sumOf { it.runs }
     val totalPlayerBankruptcies = result.scenarios.sumOf { it.playerBankruptcies }
     val allRuns = result.scenarios
@@ -204,6 +240,7 @@ private fun runBatch(args: List<String>) {
             formatNumber(allRuns.map { it.averageMarketEvents }.average())
     )
     println("CSV written to: ${csv.absolutePath}")
+    println("Epoch diagnostics written to: ${epochCsv.absolutePath}")
     println()
     println("Scenario summary (median player cash / bankruptcy rate):")
     allRuns.forEach { row ->

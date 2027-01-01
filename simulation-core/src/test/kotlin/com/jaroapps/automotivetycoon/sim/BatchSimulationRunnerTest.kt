@@ -47,6 +47,45 @@ class BatchSimulationRunnerTest {
     }
 
     @Test
+    fun `batch runner reports AI profitability and pivots by decade and segment`() {
+        val result = BatchSimulationRunner().run(
+            BatchExperimentConfig(
+                years = 12,
+                startingCompanies = 10,
+                firstSeed = 620L,
+                seedsPerScenario = 2,
+                volatilityLevels = listOf(0.05),
+                researchLevels = listOf(MarketResearchLevel.NONE),
+                strategies = listOf(StrategyProfile.MASS_MARKET),
+                annualEntryProbability = 0.0,
+                blackSwanProbabilityPerYear = 0.0,
+                maxCompanies = 10,
+                directors = listOf(DirectorArchetype.BALANCED)
+            )
+        )
+
+        assertEquals(MarketSegment.values().size * 2, result.epochSegments.size)
+        assertEquals(
+            setOf(1, 11),
+            result.epochSegments.map { it.epochStartYear }.toSet()
+        )
+        assertTrue(result.epochSegments.all { it.epochEndYear in 1..12 })
+        assertTrue(result.epochSegments.all { it.aiActiveCompanyQuarters >= 0 })
+        assertTrue(result.epochSegments.all { it.aiRevenue >= 0.0 })
+        assertTrue(result.epochSegments.all { it.aiOperatingProfit.isFinite() })
+        assertTrue(result.epochSegments.all {
+            it.averageAiOperatingProfitPerCompanyQuarter.isFinite() &&
+                it.aiOperatingMargin.isFinite() &&
+                it.profitableAiCompanyQuarterRate in 0.0..1.0 &&
+                it.averageMarketPreferenceWeight in 0.0..1.0 &&
+                it.aiPivotsIntoSegment >= 0 &&
+                it.aiPivotsOutOfSegment >= 0 &&
+                it.aiBankruptcies >= 0
+        })
+        assertTrue(result.epochSegments.any { it.aiActiveCompanyQuarters > 0 })
+    }
+
+    @Test
     fun `sustained oversupply and weak demand can bankrupt companies`() {
         val result = SimulationEngine().run(
             SimulationConfig(
