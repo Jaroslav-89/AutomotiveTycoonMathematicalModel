@@ -113,3 +113,6 @@ Batch summaries now include average potential buyers, market purchase budget, pl
 
 
 Segment economics also include an initial buyer-budget multiplier, fixed-overhead multiplier and product-development cost multiplier. Average segment budget is reference price × segment budget multiplier × common purchasing-power index × segment-specific budget index. Fixed operating costs and facelift/full-generation costs are scaled by segment complexity. Strategy production-cost ratios now reflect economies of scale in mass production and the higher relative manufacturing complexity of sport/premium products.
+
+
+Segment preference weights also include a bounded household-income sensitivity multiplier. Value segments gain relative weight when the common purchasing-power index is below 1.0; sport/premium gain weight when it rises above 1.0. This changes the split of the potential buyer pool, not the independent buyer-volume cycle.
