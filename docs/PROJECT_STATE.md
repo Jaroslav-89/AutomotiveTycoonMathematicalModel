@@ -113,3 +113,43 @@
 - AI pivot упрощён и не является полноценным конструктором новой модели.
 - Денежный баланс — денежные средства, а не net worth/valuation.
 - Численные коэффициенты не считаются сбалансированными, пока не изучен CSV по нескольким seed.
+
+
+## Model 0.4 — verified baseline and long-run experiment
+
+### Confirmed successful baseline
+Feature branch commit `b3f9920b5d3889746626ebc2658901f5ada7e596` passed:
+- JVM unit tests;
+- 360-simulation 25-year batch matrix;
+- Android debug APK build;
+- artifact upload.
+
+Workflow #57: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53137884986
+
+Actual 25-year batch results (five seeds per strategy/research/volatility cell):
+- 360 runs completed.
+- 2 player bankruptcies / 360 runs (0.56%).
+- 3.39 total company bankruptcies per run on average.
+- 6.92 major market events per run on average.
+- Research materially lowered raw forecast MAE: median over scenario cells about 3,129 units with no research, 2,314 BASIC, 1,439 ADVANCED, 879 PREMIUM.
+- Median player cash remained highly uneven by strategy: approximately $575m MASS_MARKET, $1.18bn FAMILY, $1.29bn SUV, $2.11bn SPORT, $3.33bn PREMIUM and $1.07bn NICHE.
+- Premium remains the strongest strategy over the tested 25-year horizon. The model is not balanced yet.
+- Player insolvency occurred in only two high-volatility mass-market combinations; the stress test also verifies that a low-capital player can fail in a persistently too-small market.
+
+### Changes after that verified build
+- Batch metric changed from raw MAE in units to relative forecast error rate (MAPE-style).
+- Android lab exposes quarterly market size and starting player capital.
+- CLI accepts optional batch CSV output filename.
+- CI is being extended with a separate 100-year strategy-persistence matrix so long-run dominance can be measured.
+- These later changes still require a successful CI run before they can be considered verified.
+
+### Current feature branch
+`feature/market-dynamics-and-batch-lab`, Draft PR #1 → `dev`.
+Current latest commits should be checked directly in GitHub; do not assume the previous successful b3f992 build covers newer commits.
+
+### Next tasks
+1. Confirm CI on the current HEAD after adding 25-year and 100-year outputs.
+2. Inspect both CSV artifacts.
+3. Compare 25-year vs 100-year cash rankings and bankruptcy rates. If premium remains dominant, investigate product lifecycle, capital intensity, recession sensitivity, premium demand saturation, and entrant response.
+4. Confirm MAPE falls monotonically with research tier across strategy/volatility cells, then assess whether research costs are appropriately valued.
+5. Keep PR in Draft until both matrices and APK succeed and the result has been reviewed.
