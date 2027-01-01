@@ -28,16 +28,20 @@ enum class StrategyProfile(
     NICHE("Niche specialist", MarketSegment.SPORT, 1.38, 0.95, 0.30, 0.91)
 }
 
-/** Market research reduces forecasting error but never reveals the future perfectly. */
+/**
+ * Market research changes the uncertainty of a forecast, not the actual market.
+ * More expensive research narrows the forecast error band, but cannot predict a
+ * newly occurring market shock with certainty.
+ */
 enum class MarketResearchLevel(
     val title: String,
     val forecastAccuracy: Double,
     val quarterlyCost: Double
 ) {
-    NONE("No research", 0.28, 0.0),
-    BASIC("Basic", 0.48, 450_000.0),
-    ADVANCED("Advanced", 0.68, 1_400_000.0),
-    PREMIUM("Premium", 0.86, 3_800_000.0)
+    NONE("No research", 0.20, 0.0),
+    BASIC("Basic", 0.45, 250_000.0),
+    ADVANCED("Advanced", 0.72, 750_000.0),
+    PREMIUM("Premium", 0.90, 1_800_000.0)
 }
 
 enum class MarketEventType(
@@ -79,15 +83,16 @@ enum class MarketEventType(
 
 data class SimulationConfig(
     val years: Int = 30,
-    val startingCompanies: Int = 6,
-    val demandVolatility: Double = 0.20,
+    val startingCompanies: Int = 10,
+    val demandVolatility: Double = 0.25,
     val annualEntryProbability: Double = 0.30,
     val randomSeed: Long = 42L,
     val playerStrategy: StrategyProfile = StrategyProfile.MASS_MARKET,
     val playerResearchLevel: MarketResearchLevel = MarketResearchLevel.ADVANCED,
     val baseQuarterlyDemand: Int = 100_000,
     val maxCompanies: Int = 50,
-    val blackSwanProbabilityPerYear: Double = 0.22
+    val blackSwanProbabilityPerYear: Double = 0.30,
+    val startingPlayerCash: Double = 250_000_000.0
 ) {
     init {
         require(years in 1..200) { "years must be between 1 and 200" }
@@ -98,6 +103,9 @@ data class SimulationConfig(
         require(maxCompanies >= startingCompanies) { "maxCompanies must be >= startingCompanies" }
         require(blackSwanProbabilityPerYear in 0.0..1.0) {
             "blackSwanProbabilityPerYear must be between 0.0 and 1.0"
+        }
+        require(startingPlayerCash > 0.0 && startingPlayerCash.isFinite()) {
+            "startingPlayerCash must be positive and finite"
         }
     }
 }
@@ -122,6 +130,7 @@ data class CompanyQuarterResult(
     val unitsSold: Int,
     val inventory: Int,
     val forecastDemand: Int,
+    val actualDemand: Int,
     val researchExpense: Double,
     val marketShare: Double,
     val brandStrength: Double,
