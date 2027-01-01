@@ -13,7 +13,7 @@ fun main(args: Array<String>) {
     if (args.firstOrNull() == "batch") {
         runBatch(args.drop(1))
     } else {
-        runSingle(args)
+        runSingle(args.toList())
     }
 }
 
