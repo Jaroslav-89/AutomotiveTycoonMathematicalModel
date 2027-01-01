@@ -32,6 +32,8 @@ class SimulationEngine {
         var capacity: Int,
         var cash: Double,
         var brand: BrandState,
+        val directorArchetype: DirectorArchetype,
+        val directorTraits: DirectorTraits,
         var forecastAccuracy: Double,
         var inventory: Int = 0,
         var modelAgeQuarters: Int = 0,
@@ -75,6 +77,13 @@ class SimulationEngine {
         var marketSizeIndex = 1.0
         var marketCyclePhase = random.nextDouble(0.0, 2.0 * PI)
         val marketCyclePeriodQuarters = random.nextInt(24, 41).toDouble()
+        var economicCyclePhase = random.nextDouble(0.0, 2.0 * PI)
+        val economicCyclePeriodQuarters = random.nextInt(44, 73).toDouble()
+        var inputCostPhase = random.nextDouble(0.0, 2.0 * PI)
+        val inputCostPeriodQuarters = random.nextInt(40, 77).toDouble()
+        var structuralPreferencePhase = random.nextDouble(0.0, 2.0 * PI)
+        val structuralPreferencePeriodQuarters = random.nextInt(72, 121).toDouble()
+        var inputCostIndex = 1.0
         var totalEntrants = 0
         var totalBankruptcies = 0
         var totalMarketEvents = 0
@@ -102,6 +111,8 @@ class SimulationEngine {
             initialCash: Double,
             capacityScale: Double,
             initialBrandAwareness: Double,
+            directorArchetype: DirectorArchetype,
+            directorTraits: DirectorTraits,
             researchAccuracy: Double
         ): CompanyState {
             val id = "company-${nextCompanyNumber++}"
@@ -119,6 +130,8 @@ class SimulationEngine {
                 capacity = capacity,
                 cash = initialCash,
                 brand = BrandEconomy.initial(initialBrandAwareness, strategy.quality, strategy.focus),
+                directorArchetype = directorArchetype,
+                directorTraits = directorTraits,
                 forecastAccuracy = researchAccuracy
             )
         }
@@ -131,6 +144,8 @@ class SimulationEngine {
             initialCash = config.startingPlayerCash,
             capacityScale = 1.0,
             initialBrandAwareness = 0.52,
+            directorArchetype = config.playerDirector,
+            directorTraits = config.playerDirector.traits,
             researchAccuracy = config.playerResearchLevel.forecastAccuracy
         )
 
@@ -151,6 +166,8 @@ class SimulationEngine {
             }
             val initialCash = 145_000_000.0 + random.nextDouble(0.0, 95_000_000.0)
             val aiResearch = random.nextDouble(0.32, 0.72)
+            val aiDirector = DirectorEconomy.randomArchetype(random)
+            val aiTraits = DirectorEconomy.randomizedTraits(aiDirector, random)
             companies += createCompany(
                 name = name,
                 isPlayer = false,
@@ -158,6 +175,8 @@ class SimulationEngine {
                 initialCash = initialCash,
                 capacityScale = random.nextDouble(0.86, 1.14),
                 initialBrandAwareness = random.nextDouble(0.34, 0.70),
+                directorArchetype = aiDirector,
+                directorTraits = aiTraits,
                 researchAccuracy = aiResearch
             )
         }
@@ -183,12 +202,14 @@ class SimulationEngine {
                 val targetPrice = company.focus.referencePrice * company.priceMultiplier
                 val inventoryPressure = company.inventory.toDouble() /
                     company.capacity.coerceAtLeast(1)
-                val priceAdjustment = when {
+                val basePriceAdjustment = when {
                     inventoryPressure > 0.85 -> -0.045
                     inventoryPressure > 0.55 -> -0.028
                     inventoryPressure > 0.25 -> -0.012
                     else -> 0.004
                 }
+                val priceAdjustment = basePriceAdjustment *
+                    DirectorEconomy.priceResponseMultiplier(company.directorTraits)
                 company.price = (
                     company.price * (1.0 + priceAdjustment + random.nextDouble(-0.005, 0.005))
                 ).coerceIn(targetPrice * 0.55, targetPrice * 1.65)
@@ -221,11 +242,14 @@ class SimulationEngine {
 
                 // Forecast uncertainty increases with poor research and volatile
                 // markets. Premium research reduces error, but cannot eliminate it.
-                val errorBand = (
+                val baseErrorBand = (
                     0.05 +
                         (1.0 - company.forecastAccuracy) * 0.85 +
                         config.demandVolatility * 0.22
                     ).coerceIn(0.10, 0.82)
+                val errorBand = (
+                    baseErrorBand * DirectorEconomy.forecastErrorMultiplier(company.directorTraits)
+                    ).coerceIn(0.08, 0.90)
                 val forecastNoise = random.nextDouble(-errorBand, errorBand)
                 val forecastDemand = (
                     expectedDemand * (1.0 + forecastNoise)
@@ -237,7 +261,9 @@ class SimulationEngine {
                 val knownCapacity = (
                     company.capacity * eventSupplyMultiplier(activeEvent)
                 ).toInt().coerceAtLeast(0)
-                val targetInventory = (forecastDemand * 0.06).toInt()
+                val targetInventory = (
+                    forecastDemand * DirectorEconomy.targetInventoryRatio(company.directorTraits)
+                ).toInt()
                 val desiredProduction = (
                     forecastDemand + targetInventory - company.inventory
                 ).toInt().coerceAtLeast(0)
@@ -254,11 +280,21 @@ class SimulationEngine {
 
             // 4) The market now changes. These movements are not known when
             // production is planned, so a forecast can become wrong this quarter.
+            economicCyclePhase = (
+                economicCyclePhase + 2.0 * PI / economicCyclePeriodQuarters
+            ) % (2.0 * PI)
+            inputCostPhase = (inputCostPhase + 2.0 * PI / inputCostPeriodQuarters) % (2.0 * PI)
+            structuralPreferencePhase = (
+                structuralPreferencePhase + 2.0 * PI / structuralPreferencePeriodQuarters
+            ) % (2.0 * PI)
+            val economicRegimeTarget = MarketRegime.economicTarget(economicCyclePhase)
+            val inputCostTarget = MarketRegime.inputCostTarget(inputCostPhase)
+
             val macroNoise = random.nextDouble(-1.0, 1.0) *
-                (0.006 + config.demandVolatility * 0.060)
+                (0.004 + config.demandVolatility * 0.035)
             purchasingPower = (
-                purchasingPower + (1.0 - purchasingPower) * 0.018 + macroNoise
-            ).coerceIn(0.55, 1.55)
+                purchasingPower + (economicRegimeTarget - purchasingPower) * 0.035 + macroNoise
+            ).coerceIn(0.58, 1.45)
 
             // The potential buyer pool moves in multi-year waves. Mean reversion
             // and noise prevent a perfectly predictable sine wave.
@@ -282,6 +318,18 @@ class SimulationEngine {
             }
 
             val event = activeEvent
+            val inputCostEventChange = when (event?.type) {
+                MarketEventType.SUPPLY_CHAIN_CRISIS -> 0.010 * event.severity
+                MarketEventType.FUEL_PRICE_SHOCK -> 0.004 * event.severity
+                else -> 0.0
+            }
+            val inputCostNoise = random.nextDouble(-1.0, 1.0) *
+                (0.0015 + config.demandVolatility * 0.008)
+            inputCostIndex = (
+                inputCostIndex + (inputCostTarget - inputCostIndex) * 0.045 +
+                    inputCostNoise + inputCostEventChange
+            ).coerceIn(0.82, 1.22)
+            val segmentBudgetCycleTarget = 1.0 + (economicRegimeTarget - 1.0) * 0.72
 
             // Disposable budgets evolve separately by segment. Macro purchasing
             // power affects every budget; local movement and events affect segments
@@ -299,10 +347,10 @@ class SimulationEngine {
                     else -> 0.0
                 }
                 val budgetNoise = random.nextDouble(-1.0, 1.0) *
-                    (0.002 + config.demandVolatility * 0.018)
+                    (0.002 + config.demandVolatility * 0.012)
                 val previousIndex = segmentBudgetIndices.getValue(segment)
                 segmentBudgetIndices[segment] = (
-                    previousIndex + (1.0 - previousIndex) * 0.025 +
+                    previousIndex + (segmentBudgetCycleTarget - previousIndex) * 0.035 +
                         budgetNoise + eventBudgetChange
                 ).coerceIn(0.70, 1.40)
             }
@@ -310,10 +358,13 @@ class SimulationEngine {
             // Segment preferences are persistent but not fixed. Mean reversion
             // prevents random noise from permanently driving a segment to zero.
             for (segment in MarketSegment.values()) {
-                val baseline = segment.initialDemandWeight
-                val drift = (baseline - preferenceWeights.getValue(segment)) * 0.012
+                val trendTarget = MarketRegime.segmentPreferenceTarget(
+                    segment,
+                    structuralPreferencePhase
+                )
+                val drift = (trendTarget - preferenceWeights.getValue(segment)) * 0.022
                 val noise = random.nextDouble(-1.0, 1.0) *
-                    config.demandVolatility * 0.030
+                    config.demandVolatility * 0.015
                 preferenceWeights[segment] = (
                     preferenceWeights.getValue(segment) + drift + noise
                 ).coerceAtLeast(0.018)
