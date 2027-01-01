@@ -65,7 +65,7 @@ Initial baseline:
 - Android Gradle Plugin 9.4.1;
 - Gradle 9.6.0;
 - JDK 17;
-- Compose BOM 2026.09.00;
+- Compose BOM 2026.09.00 (currently requires compileSdk 37);
 - Activity Compose 1.13.0.
 
 AGP 9 has built-in Kotlin; do not apply `org.jetbrains.kotlin.android` to Android app module. Apply matching Kotlin Compose Compiler plugin. Revisit pinned versions only with compatibility check and successful CI.
