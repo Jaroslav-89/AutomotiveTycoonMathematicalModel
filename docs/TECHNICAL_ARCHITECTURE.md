@@ -174,3 +174,11 @@ BrandEconomy contains pure deterministic initialization, quarterly transition an
 The first transition uses only signals currently represented in the model: marketing spend, units sold, actual demand, product quality, model freshness and price relative to the segment reference price. It does not invent reliability, warranty, reviews or service-network data. Add those later as explicit product/after-sales systems and then connect them to BrandEconomy.
 
 Brand loyalty is stored by segment now, even though a company currently operates one focus segment. This permits strategic pivots to retain historical loyalty in the former segment while building a new relationship in the target segment. It is not yet a multi-brand or multi-product implementation.
+
+
+
+### Awareness saturation and validation
+
+The current awareness transition applies diminishing returns as awareness approaches its upper bound, plus a small sales-visibility contribution and baseline decay. The signal remains bounded and does not grow linearly without limit. This is a prototype-level recognition model, not regional survey sampling or a detailed advertising-reach simulation.
+
+Validated branch commit `68d7e089df977eedbb7fce2c0670d48e23940096` passed JVM tests, both batch matrices (360 × 25-year and 216 × 100-year runs), Android debug APK build and artifact upload in CI run #53151539307. Batch outputs include all four brand metrics. The experiment exposed increased long-horizon PREMIUM insolvency risk, particularly under high volatility; see `docs/MARKET_MODEL_EXPERIMENTS.md`. This remains an open calibration issue, not a reason to add arbitrary outcome modifiers.

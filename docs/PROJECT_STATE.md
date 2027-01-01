@@ -253,3 +253,52 @@ Follow-up after CI:
 1. Inspect 25-year and 100-year matrix outputs for player cash, bankruptcy, strategy rankings and brand metric stability.
 2. Calibrate only when the results reveal a specific issue; do not add arbitrary loyalty bonuses.
 3. Next architectural slice: expose brand/product identity explicitly in public snapshots, then add reliability/service/customer-feedback signals before attempting multiple brands or M&A.
+
+
+
+## Валидация системы бренда — prototype 0.7.0
+
+Текущий branch: `feature/brand-reputation-loyalty`.  
+PR #4: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/4  
+Base: `feature/strategic-systems-foundation` (Draft PR #3). PR #4 остаётся Draft; PR #1–#3 также открыты и Draft. Ничего не слито.
+
+Validated commit: `68d7e089df977eedbb7fce2c0670d48e23940096`.
+
+CI run #53151539307 завершился SUCCESS:
+- JVM unit tests — PASS.
+- 25-year matrix — PASS, 360 runs.
+- 100-year matrix — PASS, 216 runs across volatility 0.05 / 0.25 / 0.45.
+- Android debug APK — PASS.
+- Artifact upload — PASS.
+
+Run: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53151539307  
+Artifact ID: `18405893519`, name `automotive-tycoon-lab-debug`, contains Android APK and both batch CSVs.
+
+### Brand matrix findings
+
+25-year median of scenario medians / player bankruptcies:
+- MASS_MARKET — $0.599bn / 0 of 60.
+- FAMILY — $1.135bn / 0 of 60.
+- SUV — $0.807bn / 0 of 60.
+- SPORT — $0.495bn / 10 of 60.
+- PREMIUM — $0.883bn / 20 of 60.
+- NICHE — $0.949bn / 0 of 60.
+
+100-year median of scenario medians / player bankruptcies:
+- MASS_MARKET — $1.580bn / 0 of 36.
+- FAMILY — $2.595bn / 0 of 36.
+- SUV — $2.379bn / 0 of 36.
+- SPORT — about $0.006bn / 19 of 36.
+- PREMIUM — $2.976bn / 13 of 36.
+- NICHE — $2.011bn / 0 of 36.
+
+PREMIUM remains the long-run leader by median capital, but its bankruptcy count has risen substantially from 1/36 in prototype 0.6.3 to 13/36 in this brand prototype. Risk is concentrated in medium/high volatility; at 0.05 it records no bankruptcies, while at 0.45 it records 7/12. SPORT remains fragile but improves from 24 to 19 bankruptcies in the 100-year matrix. These are calibration signals, not final balance claims; the 100-year matrix still uses only three seeds per cell.
+
+Brand values remain bounded. On the 100-year matrix, average final awareness by strategy is approximately 58–64%, reputation 83–92%, satisfaction 85–93%, focus-segment loyalty 62–77%. Awareness saturation/decay is functioning and does not drift toward 100% across all strategies.
+
+### Next tasks after brand foundation
+
+1. Investigate premium bankruptcy increase through causal decomposition: price-to-budget affordability, satisfaction inputs, fulfilment shortfall, loyalty and offer appeal. Do not patch with arbitrary bonuses.
+2. Increase seed count in targeted 100-year sensitivity experiments before changing coefficients.
+3. Add explicit brand identity/ID to public snapshots so later companies can own multiple brands.
+4. Only after explicit identity, introduce independent reliability, warranty/service and customer-feedback signals.
