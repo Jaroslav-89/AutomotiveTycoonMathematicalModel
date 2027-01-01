@@ -29,6 +29,13 @@ class BrandEconomyTest {
         )
         assertTrue(campaign.awareness > noCampaign.awareness)
         assertTrue(noCampaign.awareness < brand.awareness)
+
+        val saturated = brand.copy(awareness = 0.97)
+        val saturatedAfterQuarter = BrandEconomy.advance(
+            saturated, MarketSegment.SUV, 0.70, 1.0, 38_000.0, 38_000.0,
+            unitsSold = 7_000, actualDemand = 7_000, marketingSpend = 1_500_000.0
+        )
+        assertTrue(saturatedAfterQuarter.awareness < saturated.awareness)
     }
 
     @Test

@@ -69,7 +69,10 @@ internal object BrandEconomy {
 
         val marketingIntensity = (marketingSpend / 1_500_000.0).coerceIn(0.0, 2.0)
         val salesVisibility = (unitsSold / 7_000.0).coerceIn(0.0, 1.0)
-        val awarenessChange = marketingIntensity * 0.0020 + salesVisibility * 0.0015 - 0.0012
+        // Marketing has diminishing returns as awareness approaches saturation.
+        // Market presence helps maintain recognition; without support, awareness decays.
+        val awarenessChange = marketingIntensity * 0.0030 * (1.0 - brand.awareness) +
+            salesVisibility * 0.0007 - 0.0010
         val awareness = (brand.awareness + awarenessChange).coerceIn(0.05, 0.98)
 
         val loyalty = MarketSegment.values().associateWith { segment ->
