@@ -48,10 +48,16 @@ private fun runSingle(args: List<String>) {
     println("Player cash: ${formatMoney(player?.cash ?: 0.0)}")
     println("Active industry cash: ${formatMoney(finalSnapshot.industryCash)}")
     println("Player cumulative revenue: ${formatMoney(player?.cumulativeRevenue ?: 0.0)}")
+    println(
+        "Player brand: awareness=${formatNumber(player?.brandAwareness ?: 0.0)}, " +
+            "reputation=${formatNumber(player?.brandReputation ?: 0.0)}, " +
+            "satisfaction=${formatNumber(player?.brandSatisfaction ?: 0.0)}, " +
+            "loyalty=${formatNumber(player?.brandLoyalty ?: 0.0)}"
+    )
 
     val csv = File("simulation-report.csv")
     csv.writeText(buildString {
-        appendLine("year,quarter,total_demand,purchasing_power,active_companies,entrants,bankruptcies,player_cash,industry_cash,industry_inventory,player_revenue,player_units_sold,event")
+        appendLine("year,quarter,total_demand,purchasing_power,active_companies,entrants,bankruptcies,player_cash,industry_cash,industry_inventory,player_revenue,player_units_sold,brand_awareness,brand_reputation,brand_satisfaction,brand_loyalty,event")
         for (quarter in result.history) {
             val playerQuarter = quarter.companies.firstOrNull { it.isPlayer }
             appendLine(
@@ -68,6 +74,10 @@ private fun runSingle(args: List<String>) {
                     quarter.industryInventory,
                     playerQuarter?.revenue ?: 0.0,
                     playerQuarter?.unitsSold ?: 0,
+                    playerQuarter?.brandAwareness ?: 0.0,
+                    playerQuarter?.brandReputation ?: 0.0,
+                    playerQuarter?.brandSatisfaction ?: 0.0,
+                    playerQuarter?.brandLoyalty ?: 0.0,
                     quarter.marketEvent?.type?.name ?: ""
                 ).joinToString(",")
             )
@@ -130,7 +140,9 @@ private fun runBatch(args: List<String>) {
                 "average_market_events,average_unsold_inventory,average_player_forecast_error_rate," +
                 "average_potential_buyers,average_market_purchase_budget," +
                 "average_player_model_age_quarters,average_player_model_refresh_count," +
-                "average_player_specialization_experience_years"
+                "average_player_specialization_experience_years,average_player_brand_awareness," +
+                "average_player_brand_reputation,average_player_brand_satisfaction," +
+                "average_player_brand_loyalty"
         )
         result.scenarios.forEach { row ->
             appendLine(
@@ -153,7 +165,11 @@ private fun runBatch(args: List<String>) {
                     row.averageMarketPurchaseBudget,
                     row.averagePlayerModelAgeQuarters,
                     row.averagePlayerModelRefreshCount,
-                    row.averagePlayerSpecializationExperienceYears
+                    row.averagePlayerSpecializationExperienceYears,
+                    row.averagePlayerBrandAwareness,
+                    row.averagePlayerBrandReputation,
+                    row.averagePlayerBrandSatisfaction,
+                    row.averagePlayerBrandLoyalty
                 ).joinToString(",")
             )
         }
@@ -186,7 +202,9 @@ private fun runBatch(args: List<String>) {
                 "bankrupt=${formatNumber(row.playerBankruptcyRate * 100)}% " +
                 "forecastMAPE=${formatNumber(row.averagePlayerForecastErrorRate * 100)}% " +
                 "refreshes=${formatNumber(row.averagePlayerModelRefreshCount)} " +
-                "segmentExperience=${formatNumber(row.averagePlayerSpecializationExperienceYears)}y"
+                "segmentExperience=${formatNumber(row.averagePlayerSpecializationExperienceYears)}y " +
+                "brandAwareness=${formatNumber(row.averagePlayerBrandAwareness)} " +
+                "brandLoyalty=${formatNumber(row.averagePlayerBrandLoyalty)}"
         )
     }
 }

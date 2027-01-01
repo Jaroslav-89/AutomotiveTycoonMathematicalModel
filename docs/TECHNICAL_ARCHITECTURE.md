@@ -163,3 +163,14 @@ Segment preference weights also include a bounded household-income sensitivity m
 ### Первые кандидаты для реализации
 
 Первыми игровыми механиками следует выбирать те, которые переиспользуют текущее состояние рынка и дают игроку осмысленные решения. Предварительный порядок: (a) известность/репутация/лояльность бренда, (b) доступные игроку исследования рынка и разведка конкурентов, (c) ручное управление ценой/производством/обновлением моделей, (d) policy-driven AI, затем (e) кредиты и параллельная разработка. Порядок предварительный и пересматривается после экспериментов.
+
+
+## Brand subsystem — prototype 0.7.0 foundation
+
+BrandState is an internal domain value owned by a company in the current one-company/one-brand prototype. It contains awareness, reputation, satisfaction and loyalty by MarketSegment.
+
+BrandEconomy contains pure deterministic initialization, quarterly transition and segment appeal formulas. The engine advances brand state after sales/cash calculations, so the resulting state affects offer attractiveness from the next quarter. CompanyQuarterResult and CompanyFinalState expose the separate values; the legacy brandStrength field is retained as a derived compatibility aggregate.
+
+The first transition uses only signals currently represented in the model: marketing spend, units sold, actual demand, product quality, model freshness and price relative to the segment reference price. It does not invent reliability, warranty, reviews or service-network data. Add those later as explicit product/after-sales systems and then connect them to BrandEconomy.
+
+Brand loyalty is stored by segment now, even though a company currently operates one focus segment. This permits strategic pivots to retain historical loyalty in the former segment while building a new relationship in the target segment. It is not yet a multi-brand or multi-product implementation.

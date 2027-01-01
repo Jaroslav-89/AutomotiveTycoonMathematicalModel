@@ -57,3 +57,8 @@ Never treat one successful run as proof of balance. Use fixed seeds, batches of 
 ## Long-term design direction
 
 The current 0.6.3 simulation remains a market/economic prototype. The long-term game design also plans brand loyalty, multi-model portfolios, engineering projects, contract manufacturing, IP licensing, policy-driven AI directors, competitor intelligence, loans, corporate ownership and M&A, subsidiaries, dividends, and motorsport. These systems are documented as future design/architecture work and are not implemented in the current prototype. See [Game Design](docs/GAME_DESIGN.md), [Technical Architecture](docs/TECHNICAL_ARCHITECTURE.md), and [Project State](docs/PROJECT_STATE.md).
+
+
+## Brand system foundation (prototype 0.7.0 development)
+
+The next implementation slice separates brand awareness, reputation, customer satisfaction and segment-specific loyalty. These values evolve from marketing, product quality, model freshness, price-value fit and sales fulfilment, then influence market appeal. The previous brandStrength value remains only as a derived compatibility metric. This is a one-brand-per-company foundation; reliability, warranty, service networks and multi-brand corporate ownership remain future work.

@@ -311,3 +311,20 @@ PREMIUM сохраняет наивысший медианный капитал 
 7. Добавлять по одной согласованной подсистеме с unit-тестами и batch-экспериментами.
 
 Первая задача в этом направлении — документационная и архитектурная основа. Ни одна формула или benchmark прототипа 0.6.3 этим backlog не изменяется.
+
+
+## Brand reputation and loyalty — prototype 0.7.0 foundation
+
+The brand subsystem now separates four market signals while retaining a derived legacy brandStrength aggregate for compatibility:
+- awareness;
+- reputation;
+- customer satisfaction;
+- customer loyalty by segment.
+
+Current transition inputs are marketing expense, units sold, allocated actual demand, effective product quality, model-age appeal and price/reference-price fit. State is updated after the quarter's market allocation and therefore affects offer attractiveness in the following quarter. Loyalty grows more strongly in the company's active focus segment; other segment loyalty remains low and can be accumulated if the company changes focus in future implementations.
+
+The current model has no independent reliability, warranty claims, reviews, dealer or service-network subsystem. Satisfaction must not be interpreted as a complete ownership-experience model until those systems exist.
+
+Validation includes deterministic unit tests for initial bounds, marketing/awareness response, quality/value/fulfilment impact, segment-specific loyalty and brand contribution to offer appeal. Engine tests verify exposure and temporal evolution; batch CSVs now report final player awareness, reputation, satisfaction and focus-segment loyalty.
+
+These coefficients are preliminary. Compare strategy matrices against prototype 0.6.3 using the same seeds and review not only cash/bankruptcy, but also brand-state ranges and convergence. Brand metrics are diagnostic outputs, not standalone balance targets.

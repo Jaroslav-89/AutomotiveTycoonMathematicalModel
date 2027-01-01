@@ -28,7 +28,11 @@ class BatchSimulationRunnerTest {
             it.medianPlayerCash.isFinite() &&
                 it.medianIndustryCash.isFinite() &&
                 it.averageActiveCompanies.isFinite() &&
-                it.averagePlayerForecastErrorRate.isFinite()
+                it.averagePlayerForecastErrorRate.isFinite() &&
+                it.averagePlayerBrandAwareness in 0.0..1.0 &&
+                it.averagePlayerBrandReputation in 0.0..1.0 &&
+                it.averagePlayerBrandSatisfaction in 0.0..1.0 &&
+                it.averagePlayerBrandLoyalty in 0.0..1.0
         })
     }
 

@@ -153,7 +153,12 @@ data class CompanyQuarterResult(
     val modelRefreshExpense: Double = 0.0,
     val modelRefreshCount: Int = 0,
     val specializationExperienceYears: Double = 0.0,
-    val modelAttractiveness: Double = 1.0
+    val modelAttractiveness: Double = 1.0,
+    val brandAwareness: Double = brandStrength,
+    val brandReputation: Double = brandStrength,
+    val brandSatisfaction: Double = brandStrength,
+    val brandLoyalty: Double = brandStrength,
+    val brandLoyaltyBySegment: Map<MarketSegment, Double> = emptyMap()
 )
 
 data class MarketEventSnapshot(
@@ -197,7 +202,12 @@ data class CompanyFinalState(
     val isActive: Boolean,
     val modelAgeQuarters: Int = 0,
     val modelRefreshCount: Int = 0,
-    val specializationExperienceYears: Double = 0.0
+    val specializationExperienceYears: Double = 0.0,
+    val brandAwareness: Double = brandStrength,
+    val brandReputation: Double = brandStrength,
+    val brandSatisfaction: Double = brandStrength,
+    val brandLoyalty: Double = brandStrength,
+    val brandLoyaltyBySegment: Map<MarketSegment, Double> = emptyMap()
 )
 
 data class SimulationResult(

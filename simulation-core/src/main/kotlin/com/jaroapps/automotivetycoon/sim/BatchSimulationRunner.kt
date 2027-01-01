@@ -53,7 +53,11 @@ data class BatchScenarioSummary(
     val averageMarketPurchaseBudget: Double,
     val averagePlayerModelAgeQuarters: Double,
     val averagePlayerModelRefreshCount: Double,
-    val averagePlayerSpecializationExperienceYears: Double
+    val averagePlayerSpecializationExperienceYears: Double,
+    val averagePlayerBrandAwareness: Double,
+    val averagePlayerBrandReputation: Double,
+    val averagePlayerBrandSatisfaction: Double,
+    val averagePlayerBrandLoyalty: Double
 )
 
 data class BatchExperimentResult(
@@ -123,7 +127,11 @@ class BatchSimulationRunner(
                         averagePlayerModelRefreshCount = results
                             .map { it.playerFinal?.modelRefreshCount?.toDouble() ?: 0.0 }.average(),
                         averagePlayerSpecializationExperienceYears = results
-                            .map { it.playerFinal?.specializationExperienceYears ?: 0.0 }.average()
+                            .map { it.playerFinal?.specializationExperienceYears ?: 0.0 }.average(),
+                        averagePlayerBrandAwareness = results.map { it.playerFinal?.brandAwareness ?: 0.0 }.average(),
+                        averagePlayerBrandReputation = results.map { it.playerFinal?.brandReputation ?: 0.0 }.average(),
+                        averagePlayerBrandSatisfaction = results.map { it.playerFinal?.brandSatisfaction ?: 0.0 }.average(),
+                        averagePlayerBrandLoyalty = results.map { it.playerFinal?.brandLoyalty ?: 0.0 }.average()
                     )
                 }
             }

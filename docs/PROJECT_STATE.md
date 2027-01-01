@@ -226,3 +226,30 @@ Stacked Draft PR #3: https://github.com/Jaroslav-89/AutomotiveTycoonMathematical
 ## Instructions for the next development session
 
 Read README.md, docs/GAME_DESIGN.md, docs/TECHNICAL_ARCHITECTURE.md, docs/MARKET_MODEL_EXPERIMENTS.md and this file first. Check GitHub branch/PR status before changing code. Continue from feature/strategic-systems-foundation. Keep PR #1, #2 and #3 Draft and do not merge. Run relevant JVM tests and both matrices for economic changes, inspect CSVs, and update this file plus MARKET_MODEL_EXPERIMENTS.md after each completed experiment.
+
+
+## Current feature — brand reputation and loyalty foundation (prototype 0.7.0)
+
+Branch: feature/brand-reputation-loyalty, created from the strategic architecture foundation branch at 1c9c4050a3b4788066a74a0981fb8673b9b322f5.
+
+Implemented in this development slice:
+- A separate internal BrandState with awareness, reputation, satisfaction and loyalty by MarketSegment.
+- Pure deterministic BrandEconomy initialization, quarterly update and market appeal calculations.
+- Marketing expenditure, sales visibility, product quality, model freshness, price-value fit and demand fulfilment influence brand development.
+- Brand metrics are exposed on quarterly and final company snapshots. The legacy brandStrength remains as a derived aggregate for compatibility.
+- Batch summary/CSV now reports awareness, reputation, satisfaction and active-focus loyalty.
+- Brand loyalty is retained per segment across a company strategy pivot, so a change of focus does not automatically transfer established loyalty to a new segment.
+
+Explicit limitations:
+- The company still owns only one implicit brand and has one focus product profile.
+- Reliability, warranty claims, reviews, dealer/service network and regional brand awareness are not separate model systems yet.
+- Current satisfaction is an approximation based on the available product/market fulfilment signals.
+- No stock, shares, acquisitions or multi-brand ownership mechanics are implemented in this slice.
+- New brand effects influence market allocation starting with the next quarter after the state update.
+
+New tests cover formula bounds and signal response, segment loyalty development, demand appeal, deterministic simulation and batch metric ranges. Full CI is required before treating the slice as validated. Prototype 0.6.3 benchmark tables above remain historical results and are not recalculated by documentation alone.
+
+Follow-up after CI:
+1. Inspect 25-year and 100-year matrix outputs for player cash, bankruptcy, strategy rankings and brand metric stability.
+2. Calibrate only when the results reveal a specific issue; do not add arbitrary loyalty bonuses.
+3. Next architectural slice: expose brand/product identity explicitly in public snapshots, then add reliability/service/customer-feedback signals before attempting multiple brands or M&A.
