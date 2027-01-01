@@ -28,7 +28,7 @@ class BatchSimulationRunnerTest {
             it.medianPlayerCash.isFinite() &&
                 it.medianIndustryCash.isFinite() &&
                 it.averageActiveCompanies.isFinite() &&
-                it.averagePlayerForecastError.isFinite()
+                it.averagePlayerForecastErrorRate.isFinite()
         })
     }
 
