@@ -226,3 +226,79 @@ Stacked Draft PR #3: https://github.com/Jaroslav-89/AutomotiveTycoonMathematical
 ## Instructions for the next development session
 
 Read README.md, docs/GAME_DESIGN.md, docs/TECHNICAL_ARCHITECTURE.md, docs/MARKET_MODEL_EXPERIMENTS.md and this file first. Check GitHub branch/PR status before changing code. Continue from feature/strategic-systems-foundation. Keep PR #1, #2 and #3 Draft and do not merge. Run relevant JVM tests and both matrices for economic changes, inspect CSVs, and update this file plus MARKET_MODEL_EXPERIMENTS.md after each completed experiment.
+
+
+## Current feature — brand reputation and loyalty foundation (prototype 0.7.0)
+
+Branch: feature/brand-reputation-loyalty, created from the strategic architecture foundation branch at 1c9c4050a3b4788066a74a0981fb8673b9b322f5.
+
+Implemented in this development slice:
+- A separate internal BrandState with awareness, reputation, satisfaction and loyalty by MarketSegment.
+- Pure deterministic BrandEconomy initialization, quarterly update and market appeal calculations.
+- Marketing expenditure, sales visibility, product quality, model freshness, price-value fit and demand fulfilment influence brand development.
+- Brand metrics are exposed on quarterly and final company snapshots. The legacy brandStrength remains as a derived aggregate for compatibility.
+- Batch summary/CSV now reports awareness, reputation, satisfaction and active-focus loyalty.
+- Brand loyalty is retained per segment across a company strategy pivot, so a change of focus does not automatically transfer established loyalty to a new segment.
+
+Explicit limitations:
+- The company still owns only one implicit brand and has one focus product profile.
+- Reliability, warranty claims, reviews, dealer/service network and regional brand awareness are not separate model systems yet.
+- Current satisfaction is an approximation based on the available product/market fulfilment signals.
+- No stock, shares, acquisitions or multi-brand ownership mechanics are implemented in this slice.
+- New brand effects influence market allocation starting with the next quarter after the state update.
+
+New tests cover formula bounds and signal response, segment loyalty development, demand appeal, deterministic simulation and batch metric ranges. Full CI is required before treating the slice as validated. Prototype 0.6.3 benchmark tables above remain historical results and are not recalculated by documentation alone.
+
+Follow-up after CI:
+1. Inspect 25-year and 100-year matrix outputs for player cash, bankruptcy, strategy rankings and brand metric stability.
+2. Calibrate only when the results reveal a specific issue; do not add arbitrary loyalty bonuses.
+3. Next architectural slice: expose brand/product identity explicitly in public snapshots, then add reliability/service/customer-feedback signals before attempting multiple brands or M&A.
+
+
+
+## Валидация системы бренда — prototype 0.7.0
+
+Текущий branch: `feature/brand-reputation-loyalty`.  
+PR #4: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/4  
+Base: `feature/strategic-systems-foundation` (Draft PR #3). PR #4 остаётся Draft; PR #1–#3 также открыты и Draft. Ничего не слито.
+
+Validated commit: `68d7e089df977eedbb7fce2c0670d48e23940096`.
+
+CI run #53151539307 завершился SUCCESS:
+- JVM unit tests — PASS.
+- 25-year matrix — PASS, 360 runs.
+- 100-year matrix — PASS, 216 runs across volatility 0.05 / 0.25 / 0.45.
+- Android debug APK — PASS.
+- Artifact upload — PASS.
+
+Run: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53151539307  
+Artifact ID: `18405893519`, name `automotive-tycoon-lab-debug`, contains Android APK and both batch CSVs.
+
+### Brand matrix findings
+
+25-year median of scenario medians / player bankruptcies:
+- MASS_MARKET — $0.599bn / 0 of 60.
+- FAMILY — $1.135bn / 0 of 60.
+- SUV — $0.807bn / 0 of 60.
+- SPORT — $0.495bn / 10 of 60.
+- PREMIUM — $0.883bn / 20 of 60.
+- NICHE — $0.949bn / 0 of 60.
+
+100-year median of scenario medians / player bankruptcies:
+- MASS_MARKET — $1.580bn / 0 of 36.
+- FAMILY — $2.595bn / 0 of 36.
+- SUV — $2.379bn / 0 of 36.
+- SPORT — about $0.006bn / 19 of 36.
+- PREMIUM — $2.976bn / 13 of 36.
+- NICHE — $2.011bn / 0 of 36.
+
+PREMIUM remains the long-run leader by median capital, but its bankruptcy count has risen substantially from 1/36 in prototype 0.6.3 to 13/36 in this brand prototype. Risk is concentrated in medium/high volatility; at 0.05 it records no bankruptcies, while at 0.45 it records 7/12. SPORT remains fragile but improves from 24 to 19 bankruptcies in the 100-year matrix. These are calibration signals, not final balance claims; the 100-year matrix still uses only three seeds per cell.
+
+Brand values remain bounded. On the 100-year matrix, average final awareness by strategy is approximately 58–64%, reputation 83–92%, satisfaction 85–93%, focus-segment loyalty 62–77%. Awareness saturation/decay is functioning and does not drift toward 100% across all strategies.
+
+### Next tasks after brand foundation
+
+1. Investigate premium bankruptcy increase through causal decomposition: price-to-budget affordability, satisfaction inputs, fulfilment shortfall, loyalty and offer appeal. Do not patch with arbitrary bonuses.
+2. Increase seed count in targeted 100-year sensitivity experiments before changing coefficients.
+3. Add explicit brand identity/ID to public snapshots so later companies can own multiple brands.
+4. Only after explicit identity, introduce independent reliability, warranty/service and customer-feedback signals.

@@ -238,6 +238,38 @@ class SimulationEngineTest {
     }
 
     @Test
+    fun `brand metrics evolve and are reported separately for every company`() {
+        val result = SimulationEngine().run(
+            SimulationConfig(
+                years = 10,
+                startingCompanies = 8,
+                demandVolatility = 0.10,
+                annualEntryProbability = 0.0,
+                blackSwanProbabilityPerYear = 0.0,
+                randomSeed = 6027L
+            )
+        )
+        val playerQuarters = result.history.mapNotNull { snapshot ->
+            snapshot.companies.firstOrNull { it.isPlayer }
+        }
+        assertTrue(playerQuarters.isNotEmpty())
+        assertTrue(playerQuarters.all { quarter ->
+            listOf(quarter.brandAwareness, quarter.brandReputation, quarter.brandSatisfaction,
+                quarter.brandLoyalty, quarter.brandStrength).all { it.isFinite() && it in 0.0..1.0 } &&
+                quarter.brandLoyaltyBySegment.keys == MarketSegment.values().toSet() &&
+                quarter.brandLoyaltyBySegment.values.all { it in 0.0..1.0 }
+        })
+        assertTrue(playerQuarters.last().brandAwareness > playerQuarters.first().brandAwareness)
+        assertTrue(playerQuarters.last().brandLoyalty > playerQuarters.first().brandLoyalty)
+        val finalPlayer = result.playerFinal
+        assertNotNull(finalPlayer)
+        assertEquals(playerQuarters.last().brandAwareness, finalPlayer.brandAwareness)
+        assertEquals(playerQuarters.last().brandReputation, finalPlayer.brandReputation)
+        assertEquals(playerQuarters.last().brandSatisfaction, finalPlayer.brandSatisfaction)
+        assertEquals(playerQuarters.last().brandLoyalty, finalPlayer.brandLoyalty)
+    }
+
+    @Test
     fun `invalid configuration is rejected`() {
         val error = runCatching { SimulationConfig(years = 0) }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)

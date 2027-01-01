@@ -31,7 +31,7 @@ class SimulationEngine {
         var price: Double,
         var capacity: Int,
         var cash: Double,
-        var brandStrength: Double,
+        var brand: BrandState,
         var forecastAccuracy: Double,
         var inventory: Int = 0,
         var modelAgeQuarters: Int = 0,
@@ -101,7 +101,7 @@ class SimulationEngine {
             strategy: StrategyProfile,
             initialCash: Double,
             capacityScale: Double,
-            brandStrength: Double,
+            initialBrandAwareness: Double,
             researchAccuracy: Double
         ): CompanyState {
             val id = "company-${nextCompanyNumber++}"
@@ -118,7 +118,7 @@ class SimulationEngine {
                 price = strategy.focus.referencePrice * strategy.priceMultiplier,
                 capacity = capacity,
                 cash = initialCash,
-                brandStrength = brandStrength,
+                brand = BrandEconomy.initial(initialBrandAwareness, strategy.quality, strategy.focus),
                 forecastAccuracy = researchAccuracy
             )
         }
@@ -130,7 +130,7 @@ class SimulationEngine {
             strategy = config.playerStrategy,
             initialCash = config.startingPlayerCash,
             capacityScale = 1.0,
-            brandStrength = 0.52,
+            initialBrandAwareness = 0.52,
             researchAccuracy = config.playerResearchLevel.forecastAccuracy
         )
 
@@ -157,7 +157,7 @@ class SimulationEngine {
                 strategy = strategy,
                 initialCash = initialCash,
                 capacityScale = random.nextDouble(0.86, 1.14),
-                brandStrength = random.nextDouble(0.34, 0.70),
+                initialBrandAwareness = random.nextDouble(0.34, 0.70),
                 researchAccuracy = aiResearch
             )
         }
@@ -413,7 +413,7 @@ class SimulationEngine {
                     actualProduction * company.price * effectiveCostRatio
                 val fixedCosts = (5_800_000.0 + company.capacity * 165.0) *
                     company.focus.fixedOverheadMultiplier
-                val marketingCosts = 750_000.0 + company.brandStrength * 850_000.0
+                val marketingCosts = 750_000.0 + company.brand.awareness * 850_000.0
                 val researchExpense = if (company.isPlayer) {
                     config.playerResearchLevel.quarterlyCost
                 } else {
@@ -447,14 +447,17 @@ class SimulationEngine {
                 company.specializationExperienceYears[company.focus] =
                     (experienceYears + experienceGain).coerceAtMost(40.0)
 
-                val sellThrough = if (actualProduction == 0) 0.0
-                    else unitsSold.toDouble() / actualProduction
-                val inventoryRatio = company.inventory.toDouble() /
-                    company.capacity.coerceAtLeast(1)
-                val brandChange = (if (sellThrough >= 0.92) 0.003 else -0.002) -
-                    (if (inventoryRatio > 0.45) 0.0015 else 0.0)
-                company.brandStrength = (company.brandStrength + brandChange)
-                    .coerceIn(0.08, 0.95)
+                company.brand = BrandEconomy.advance(
+                    brand = company.brand,
+                    focus = company.focus,
+                    productQuality = MarketEconomy.effectiveQuality(company.quality, experienceYears),
+                    modelAppeal = modelAttractiveness,
+                    price = company.price,
+                    referencePrice = company.focus.referencePrice,
+                    unitsSold = unitsSold,
+                    actualDemand = actualDemand,
+                    marketingSpend = marketingCosts
+                )
 
                 quarterMetrics += CompanyQuarterResult(
                     companyId = company.id,
@@ -471,14 +474,19 @@ class SimulationEngine {
                     actualDemand = actualDemand,
                     researchExpense = researchExpense,
                     marketShare = 0.0,
-                    brandStrength = company.brandStrength,
+                    brandStrength = company.brand.overallStrength,
                     isActive = true,
                     modelAgeQuarters = company.modelAgeQuarters,
                     modelRefreshExpense = forecast.modelRefreshExpense,
                     modelRefreshCount = company.modelRefreshCount,
                     specializationExperienceYears = company.specializationExperienceYears
                         .getValue(company.focus),
-                    modelAttractiveness = modelAttractiveness
+                    modelAttractiveness = modelAttractiveness,
+                    brandAwareness = company.brand.awareness,
+                    brandReputation = company.brand.reputation,
+                    brandSatisfaction = company.brand.satisfaction,
+                    brandLoyalty = company.brand.loyalty(company.focus),
+                    brandLoyaltyBySegment = company.brand.loyaltyBySegment
                 )
             }
 
@@ -555,7 +563,7 @@ class SimulationEngine {
                         actualDemand = 0,
                         researchExpense = 0.0,
                         marketShare = company.latestMarketShare,
-                        brandStrength = company.brandStrength,
+                        brandStrength = company.brand.overallStrength,
                         isActive = company.active,
                         modelAgeQuarters = company.modelAgeQuarters,
                         modelRefreshCount = company.modelRefreshCount,
@@ -564,7 +572,12 @@ class SimulationEngine {
                         modelAttractiveness = MarketEconomy.modelAgeAppealMultiplier(
                             company.focus,
                             company.modelAgeQuarters
-                        )
+                        ),
+                        brandAwareness = company.brand.awareness,
+                        brandReputation = company.brand.reputation,
+                        brandSatisfaction = company.brand.satisfaction,
+                        brandLoyalty = company.brand.loyalty(company.focus),
+                        brandLoyaltyBySegment = company.brand.loyaltyBySegment
                     )
                 }
             }
@@ -626,7 +639,7 @@ class SimulationEngine {
                     strategy = strategy,
                     initialCash = 75_000_000.0 + random.nextDouble(0.0, 35_000_000.0),
                     capacityScale = 0.45,
-                    brandStrength = 0.24,
+                    initialBrandAwareness = 0.24,
                     researchAccuracy = random.nextDouble(0.30, 0.58)
                 )
                 totalEntrants++
@@ -652,8 +665,13 @@ class SimulationEngine {
                         actualDemand = 0,
                         researchExpense = 0.0,
                         marketShare = 0.0,
-                        brandStrength = company.brandStrength,
-                        isActive = company.active
+                        brandStrength = company.brand.overallStrength,
+                        isActive = company.active,
+                        brandAwareness = company.brand.awareness,
+                        brandReputation = company.brand.reputation,
+                        brandSatisfaction = company.brand.satisfaction,
+                        brandLoyalty = company.brand.loyalty(company.focus),
+                        brandLoyaltyBySegment = company.brand.loyaltyBySegment
                     )
                 }
 
@@ -712,12 +730,17 @@ class SimulationEngine {
                 cumulativeUnitsSold = company.cumulativeUnitsSold,
                 remainingInventory = company.inventory,
                 latestMarketShare = company.latestMarketShare,
-                brandStrength = company.brandStrength,
+                brandStrength = company.brand.overallStrength,
                 isActive = company.active,
                 modelAgeQuarters = company.modelAgeQuarters,
                 modelRefreshCount = company.modelRefreshCount,
                 specializationExperienceYears = company.specializationExperienceYears
-                    .getValue(company.focus)
+                    .getValue(company.focus),
+                brandAwareness = company.brand.awareness,
+                brandReputation = company.brand.reputation,
+                brandSatisfaction = company.brand.satisfaction,
+                brandLoyalty = company.brand.loyalty(company.focus),
+                brandLoyaltyBySegment = company.brand.loyaltyBySegment
             )
         }.sortedWith(
             compareByDescending<CompanyFinalState> { it.isActive }
@@ -784,7 +807,7 @@ class SimulationEngine {
                     val priceFit = (segment.referencePrice / company.price).coerceIn(0.42, 1.75)
                     val qualityFit = 0.68 +
                         MarketEconomy.effectiveQuality(company.quality, experienceYears) * 0.58
-                    val brandFit = 0.80 + company.brandStrength * 0.36
+                    val brandFit = BrandEconomy.appealMultiplier(company.brand, segment)
                     val ageFit = MarketEconomy.modelAgeAppealMultiplier(
                         segment,
                         company.modelAgeQuarters
@@ -897,7 +920,6 @@ class SimulationEngine {
             company.productionCostRatio = newStrategy.productionCostRatio
             company.price = target.referencePrice * newStrategy.priceMultiplier
             company.capacity = (company.capacity * 0.82).toInt().coerceAtLeast(900)
-            company.brandStrength = (company.brandStrength - 0.07).coerceAtLeast(0.08)
             company.lossStreak = 0
         }
     }

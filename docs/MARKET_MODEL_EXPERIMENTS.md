@@ -311,3 +311,69 @@ PREMIUM сохраняет наивысший медианный капитал 
 7. Добавлять по одной согласованной подсистеме с unit-тестами и batch-экспериментами.
 
 Первая задача в этом направлении — документационная и архитектурная основа. Ни одна формула или benchmark прототипа 0.6.3 этим backlog не изменяется.
+
+
+## Brand reputation and loyalty — prototype 0.7.0 foundation
+
+The brand subsystem now separates four market signals while retaining a derived legacy brandStrength aggregate for compatibility:
+- awareness;
+- reputation;
+- customer satisfaction;
+- customer loyalty by segment.
+
+Current transition inputs are marketing expense, units sold, allocated actual demand, effective product quality, model-age appeal and price/reference-price fit. State is updated after the quarter's market allocation and therefore affects offer attractiveness in the following quarter. Loyalty grows more strongly in the company's active focus segment; other segment loyalty remains low and can be accumulated if the company changes focus in future implementations.
+
+The current model has no independent reliability, warranty claims, reviews, dealer or service-network subsystem. Satisfaction must not be interpreted as a complete ownership-experience model until those systems exist.
+
+Validation includes deterministic unit tests for initial bounds, marketing/awareness response, quality/value/fulfilment impact, segment-specific loyalty and brand contribution to offer appeal. Engine tests verify exposure and temporal evolution; batch CSVs now report final player awareness, reputation, satisfaction and focus-segment loyalty.
+
+These coefficients are preliminary. Compare strategy matrices against prototype 0.6.3 using the same seeds and review not only cash/bankruptcy, but also brand-state ranges and convergence. Brand metrics are diagnostic outputs, not standalone balance targets.
+
+
+
+### Полная валидация brand prototype 0.7.0 — CI run #53151539307
+
+Проверен commit `68d7e089df977eedbb7fce2c0670d48e23940096`:
+- JVM unit tests — PASS.
+- 25-летняя матрица — PASS, 360 запусков.
+- 100-летняя матрица — PASS, 216 запусков на volatility 0.05 / 0.25 / 0.45.
+- Android debug APK — PASS.
+- Загрузка артефакта — PASS.
+
+CI: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53151539307  
+Artifact: `automotive-tycoon-lab-debug`, ID `18405893519` (APK и оба CSV; срок хранения по GitHub Actions — до 1 апреля 2027 г.).
+
+Медиана ниже — медиана сценарных медиан CSV по 12 ячейкам research × volatility для каждой стратегии. Банкротства — точное число среди всех запусков стратегии. Для брендовых коэффициентов показано среднее конечное значение по 12 сценарным ячейкам.
+
+#### 25 лет — 360 запусков
+
+| Стратегия | Медиана капитала, $ млрд | Банкротства | Известность | Репутация | Удовлетворённость | Лояльность фокус-сегмента |
+|---|---:|---:|---:|---:|---:|---:|
+| MASS_MARKET | 0.599 | 0/60 | 57.3% | 84.6% | 91.4% | 65.4% |
+| FAMILY | 1.135 | 0/60 | 57.1% | 88.5% | 93.5% | 67.8% |
+| SUV | 0.807 | 0/60 | 56.6% | 87.0% | 92.2% | 66.8% |
+| SPORT | 0.495 | 10/60 | 55.2% | 85.4% | 89.1% | 63.7% |
+| PREMIUM | 0.883 | 20/60 | 55.2% | 82.9% | 85.3% | 58.1% |
+| NICHE | 0.949 | 0/60 | 54.7% | 85.9% | 88.6% | 66.6% |
+
+По сравнению с прототипом 0.6.3 PREMIUM вырос с 18 до 20 банкротств из 60, SPORT — с 8 до 10. FAMILY остаётся лидером по медиане капитала, NICHE и PREMIUM также остаются конкурентоспособными в зависимости от сценария.
+
+#### 100 лет — 216 запусков
+
+| Стратегия | Медиана капитала, $ млрд | Банкротства | Известность | Репутация | Удовлетворённость | Лояльность фокус-сегмента |
+|---|---:|---:|---:|---:|---:|---:|
+| MASS_MARKET | 1.580 | 0/36 | 64.2% | 92.4% | 93.4% | 77.2% |
+| FAMILY | 2.595 | 0/36 | 63.2% | 91.2% | 92.2% | 76.3% |
+| SUV | 2.379 | 0/36 | 62.8% | 90.6% | 91.8% | 75.9% |
+| SPORT | 0.006 | 19/36 | 58.0% | 85.1% | 87.4% | 66.8% |
+| PREMIUM | 2.976 | 13/36 | 58.9% | 83.1% | 85.5% | 61.9% |
+| NICHE | 2.011 | 0/36 | 58.7% | 85.8% | 86.8% | 72.2% |
+
+Ключевые наблюдения:
+- PREMIUM по-прежнему имеет наибольшую медиану капитала на 100-летнем горизонте, но банкротства выросли с 1/36 до 13/36 относительно 0.6.3. Медиана сценарных медиан сократилась примерно с $4.402bn до $2.976bn.
+- Рост риска PREMIUM сосредоточен в более волатильных сценариях: при volatility 0.05 — 0/12 банкротств и медиана около $4.621bn; при 0.25 — 6/12 и около $2.767bn; при 0.45 — 7/12 и около $0.009bn.
+- SPORT всё ещё уязвим на долгом горизонте, но банкротств стало меньше: 19/36 против 24/36 в 0.6.3. Значение капитала близко к нулю у большого числа выживших сценариев.
+- MASS_MARKET, FAMILY, SUV и NICHE не банкротятся в этой матрице.
+- Конечная известность на 100-летнем горизонте остаётся примерно в диапазоне 58–64%, то есть механизм насыщения/затухания не приводит к автоматическому заполнению шкалы до 100%.
+
+Это диагностические результаты, а не утверждение о финальном балансе. 100-летняя матрица имеет только три seed на ячейку research × volatility × strategy; рост риска PREMIUM нужно дополнительно исследовать на расширенной выборке и разложить по вкладам цены, удовлетворённости, лояльности и фактического выполнения спроса. Не следует компенсировать его произвольным бонусом или случайным шансом банкротства. Следующий шаг — анализ чувствительности брендовых коэффициентов и причин неудовлетворённого спроса, прежде чем менять формулы.

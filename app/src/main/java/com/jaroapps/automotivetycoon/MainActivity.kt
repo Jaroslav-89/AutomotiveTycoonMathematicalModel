@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.jaroapps.automotivetycoon.sim.SimulationConfig
 import com.jaroapps.automotivetycoon.sim.SimulationEngine
 import com.jaroapps.automotivetycoon.sim.MarketResearchLevel
+import com.jaroapps.automotivetycoon.sim.MarketSegment
 import com.jaroapps.automotivetycoon.sim.SimulationResult
 import com.jaroapps.automotivetycoon.sim.QuarterSnapshot
 import com.jaroapps.automotivetycoon.sim.StrategyProfile
@@ -334,6 +335,53 @@ private fun ResultsSection(result: SimulationResult) {
                 "${String.format(Locale.US, "%.1f", player?.specializationExperienceYears ?: 0.0)} лет",
                 Modifier.weight(1f)
             )
+        }
+        Card {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Состояние бренда", fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MetricCard(
+                        "Известность",
+                        "${((player?.brandAwareness ?: 0.0) * 100).toInt()}%",
+                        Modifier.weight(1f)
+                    )
+                    MetricCard(
+                        "Репутация",
+                        "${((player?.brandReputation ?: 0.0) * 100).toInt()}%",
+                        Modifier.weight(1f)
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MetricCard(
+                        "Удовлетворённость",
+                        "${((player?.brandSatisfaction ?: 0.0) * 100).toInt()}%",
+                        Modifier.weight(1f)
+                    )
+                    MetricCard(
+                        "Лояльность · ${player?.focus?.title ?: "—"}",
+                        "${((player?.brandLoyalty ?: 0.0) * 100).toInt()}%",
+                        Modifier.weight(1f)
+                    )
+                }
+                Text("Лояльность по сегментам", fontWeight = FontWeight.Medium, fontSize = 13.sp)
+                MarketSegment.values().forEach { segment ->
+                    val loyalty = player?.brandLoyaltyBySegment?.get(segment) ?: 0.0
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(segment.title, modifier = Modifier.weight(1f), fontSize = 12.sp)
+                        Text(
+                            "${(loyalty * 100).toInt()}%",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
         }
         lastQuarter?.let { MarketEconomySection(it) }
 
