@@ -8,7 +8,7 @@ Repository: Jaroslav-89/AutomotiveTycoonMathematicalModel
 
 Integration branch: dev.
 
-Current feature branch: feature/segmented-demand-and-product-lifecycle.
+Current base feature branch: feature/segmented-demand-and-product-lifecycle.\n\nCurrent follow-up branch: feature/strategic-systems-foundation (documentation/architecture foundation for long-term strategic systems).
 
 Draft PR #1: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/1
 - Base: dev.
