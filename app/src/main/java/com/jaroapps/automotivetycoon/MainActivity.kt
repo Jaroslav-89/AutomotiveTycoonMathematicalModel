@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
 private fun SimulationLabScreen() {
     var years by remember { mutableFloatStateOf(30f) }
     var companyCount by remember { mutableFloatStateOf(10f) }
+    var marketSizeThousands by remember { mutableFloatStateOf(100f) }
     var volatility by remember { mutableFloatStateOf(0.25f) }
     var entryProbability by remember { mutableFloatStateOf(0.30f) }
     var blackSwanProbability by remember { mutableFloatStateOf(0.30f) }
@@ -127,6 +128,14 @@ private fun SimulationLabScreen() {
                         range = 6f..20f,
                         steps = 13,
                         onValueChange = { companyCount = it }
+                    )
+                    ParameterSlider(
+                        title = "Размер рынка за квартал",
+                        valueLabel = "${marketSizeThousands.toInt()} тыс. покупателей",
+                        value = marketSizeThousands,
+                        range = 10f..300f,
+                        steps = 28,
+                        onValueChange = { marketSizeThousands = it }
                     )
                     ParameterSlider(
                         title = "Стартовый капитал игрока",
@@ -231,7 +240,8 @@ private fun SimulationLabScreen() {
                                         playerStrategy = strategy,
                                         playerResearchLevel = researchLevel,
                                         blackSwanProbabilityPerYear = blackSwanProbability.toDouble(),
-                                        startingPlayerCash = playerCapital.toDouble() * 1_000_000.0
+                                        startingPlayerCash = playerCapital.toDouble() * 1_000_000.0,
+                                        baseQuarterlyDemand = marketSizeThousands.toInt() * 1_000
                                     )
                                 )
                             }.onFailure { error = it.message ?: "Не удалось выполнить симуляцию" }.getOrNull()
