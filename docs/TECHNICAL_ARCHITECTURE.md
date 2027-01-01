@@ -214,3 +214,15 @@ Each cycle has a seeded random phase and period. The engine moves current market
 ### Validation diagnostics
 
 Batch summaries are keyed by strategy, director archetype, research level and volatility. In addition to bankruptcy and median cash, they report peak-to-trough player cash drawdown and worst quarterly operating profit. These metrics help identify companies that survive but undergo severe downturns. Coefficients and outcome distribution must be reviewed through fixed-seed matrix experiments before being considered balanced.
+
+
+
+## Prototype 0.8.0 validation — directors and slow market regimes
+
+CI run #53154596613 passed all jobs at code commit `9415c78dd47973e59fea0f179dd859e42c505c4d`: JVM tests, baseline 25-year matrix (360 runs), baseline 100-year matrix (216 runs), director sensitivity matrix (504 runs), Android debug APK and artifact upload.
+
+The director matrix has 252 summary cells (6 strategy profiles × 7 archetypes × 2 research levels × 3 volatility levels), two seeds per cell. Public quarter/final snapshots expose director archetype and trait vector; quarter snapshots expose the economic, input-cost and segment-trend indices. Batch output records cash peak-to-trough drawdown and worst quarterly operating profit.
+
+Initial results show bankruptcies in every strategic profile when aggregated across director archetypes, while several profiles survive under disciplined/turnaround management. Some director profiles are very extreme in this sample (RECKLESS_PROMOTER 72/72 bankrupt; FINANCIAL_STEWARD and TURNAROUND_SPECIALIST 0/72). The sample is too small to treat these rates as calibrated probabilities. Long-run preference rotation test (70 years, seed 90817) confirms that each of the five segments becomes the top preference at least once.
+
+The model is not yet a full management game: player director is selected at simulation start, CEO succession is not present, and player strategic pivots/manual operating decisions remain future work. The current director vector is a deterministic management policy affecting observable decisions, not direct cash grants or bankruptcy odds.

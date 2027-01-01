@@ -332,3 +332,58 @@ Next steps after validation:
 2. Verify segment leaders rotate over decades and formerly successful companies experience measurable drawdowns.
 3. Expand seed counts for any strategy/director cells showing extreme or ambiguous results.
 4. Tune only specific causal mechanisms; do not introduce arbitrary bankruptcy odds.
+
+
+
+## Валидация управления и долгосрочных рыночных циклов — prototype 0.8.0
+
+Активная ветка: `feature/director-management-and-market-cycles`.  
+PR #5: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/5 (open, Draft, base = PR #4 branch). PR #1–#5 остаются Draft; ничего не слито.
+
+Последний проверенный code commit: `9415c78dd47973e59fea0f179dd859e42c505c4d`.  
+CI run #53154596613 — SUCCESS: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53154596613
+
+Все этапы прошли:
+- JVM tests;
+- 25-year matrix — 360 runs;
+- 100-year matrix — 216 runs;
+- director management matrix — 504 runs;
+- Android debug APK + artifact upload.
+
+Artifact ID `18407936615`, `automotive-tycoon-lab-debug`: APK, 25-year CSV, 100-year CSV и management-100-year CSV.
+
+### Ключевой результат
+
+В management-матрице каждый из шести стратегических профилей получил и успешные, и банкротные запуски:
+- MASS_MARKET — 14/84 банкротств;
+- FAMILY — 12/84;
+- SUV — 12/84;
+- SPORT — 29/84;
+- PREMIUM — 38/84;
+- NICHE — 12/84.
+
+NICHE использует тот же сегмент SPORT с другой производственной/позиционной конфигурацией. Значит, все пять сегментов могут как пережить 100-летнюю симуляцию, так и потерять компанию в зависимости от директора/условий.
+
+Банкротства по директору:
+- BALANCED — 2/72;
+- FINANCIAL_STEWARD — 0/72;
+- MARKET_ADAPTER — 1/72;
+- PRODUCT_VISIONARY — 18/72;
+- AGGRESSIVE_EXPANSIONIST — 24/72;
+- RECKLESS_PROMOTER — 72/72;
+- TURNAROUND_SPECIALIST — 0/72.
+
+Крайние результаты финансового управляющего, антикризисного управляющего и безрассудного промоутера пока предварительны: в ячейке было только два seed. Расширить выборку и стресс-тестировать эти archetypes, прежде чем считать их окончательно сбалансированными.
+
+Результаты показывают, что победитель меняется с профилем руководителя: NICHE лидирует при BALANCED/AGGRESSIVE/PRODUCT_VISIONARY, PREMIUM — при FINANCIAL_STEWARD/MARKET_ADAPTER/TURNAROUND_SPECIALIST. У MARKET_ADAPTER лидер меняется с PREMIUM на NICHE при высокой волатильности.
+
+У успешных компаний есть тяжёлые кварталы и денежные просадки. Например, PREMIUM+B​ALANCED: 10/12 запусков выжили, при среднем peak-to-trough drawdown около 72.7% и средней худшей квартальной операционной прибыли около −$210m. Для FINANCIAL_STEWARD и TURNAROUND_SPECIALIST худшие квартальные результаты тоже отрицательные, несмотря на отсутствие банкротств в этой выборке.
+
+70-летний детерминированный тест на seed 90817 подтвердил, что каждый сегмент хотя бы однажды становился лидером рыночных предпочтений. Цикл структурных предпочтений имеет период 72–120 кварталов; амплитуда цели 0.20, скорость адаптации 0.045.
+
+### Ограничения и следующие шаги
+
+1. Увеличить seed count для управленческой матрицы (сейчас 2 seed на каждую research × volatility × strategy × director ячейку).
+2. Проверить, могут ли FINANCIAL_STEWARD и TURNAROUND_SPECIALIST обанкротиться при низком стартовом капитале/тяжёлых режимах; проверить, может ли RECKLESS_PROMOTER иногда выжить при благоприятном рынке, либо сохранить его как намеренно катастрофический архетип.
+3. Подробно проверить сегментные смены AI-компаний и сравнить ротацию предпочтений с фактической прибыльностью по эпохам.
+4. После стабилизации менеджмента добавить CEO succession/смену директора и возможность менять стратегию игрока через управленческие решения.
