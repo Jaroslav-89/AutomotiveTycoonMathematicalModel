@@ -18,6 +18,7 @@ class SimulationEngine {
         val isPlayer: Boolean,
         var focus: MarketSegment,
         val quality: Double,
+        val priceMultiplier: Double,
         val productionCostRatio: Double,
         var price: Double,
         var capacity: Int,
@@ -63,6 +64,7 @@ class SimulationEngine {
                 isPlayer = isPlayer,
                 focus = strategy.focus,
                 quality = strategy.quality,
+                priceMultiplier = strategy.priceMultiplier,
                 productionCostRatio = strategy.productionCostRatio,
                 price = strategy.focus.referencePrice * strategy.priceMultiplier,
                 capacity = (7_000 * strategy.capacityMultiplier * capacityScale).toInt().coerceAtLeast(1_000),
@@ -116,7 +118,7 @@ class SimulationEngine {
 
             val activeAtStart = companies.filter { it.active }
             for (company in activeAtStart) {
-                val target = company.focus.referencePrice * strategyPriceMultiplier(company)
+                val target = company.focus.referencePrice * company.priceMultiplier
                 val inventoryPressure = (company.inventory.toDouble() / company.capacity.coerceAtLeast(1))
                     .coerceIn(0.0, 2.0)
                 val adjustment = if (inventoryPressure > 0.45) -0.012 else 0.003
@@ -319,11 +321,4 @@ class SimulationEngine {
         )
     }
 
-    private fun strategyPriceMultiplier(company: CompanyState): Double = when (company.focus) {
-        MarketSegment.ECONOMY -> 0.88
-        MarketSegment.FAMILY -> 0.98
-        MarketSegment.SUV -> 1.02
-        MarketSegment.SPORT -> 1.22
-        MarketSegment.PREMIUM -> 1.28
-    }
 }
