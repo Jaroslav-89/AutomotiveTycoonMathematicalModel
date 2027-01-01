@@ -126,7 +126,7 @@ private fun runBatch(args: List<String>) {
             "strategy,research_level,demand_volatility,runs,player_bankruptcies," +
                 "player_bankruptcy_rate,median_player_cash,median_industry_cash," +
                 "average_active_companies,average_entrants,average_bankruptcies," +
-                "average_market_events,average_unsold_inventory"
+                "average_market_events,average_unsold_inventory,average_player_forecast_error"
         )
         result.scenarios.forEach { row ->
             appendLine(
@@ -143,7 +143,8 @@ private fun runBatch(args: List<String>) {
                     row.averageEntrants,
                     row.averageBankruptcies,
                     row.averageMarketEvents,
-                    row.averageUnsoldInventory
+                    row.averageUnsoldInventory,
+                    row.averagePlayerForecastError
                 ).joinToString(",")
             )
         }
@@ -173,7 +174,8 @@ private fun runBatch(args: List<String>) {
             "${row.strategy.name.padEnd(14)} ${row.researchLevel.name.padEnd(9)} " +
                 "vol=${formatNumber(row.demandVolatility)} " +
                 "cash=${formatMoney(row.medianPlayerCash)} " +
-                "bankrupt=${formatNumber(row.playerBankruptcyRate * 100)}%"
+                "bankrupt=${formatNumber(row.playerBankruptcyRate * 100)}% " +
+                "forecastMAE=${formatNumber(row.averagePlayerForecastError)} units"
         )
     }
 }
