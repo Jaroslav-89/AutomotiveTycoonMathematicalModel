@@ -19,8 +19,8 @@ fun main(args: Array<String>) {
 
 private fun runSingle(args: List<String>) {
     val years = args.getOrNull(0)?.toIntOrNull() ?: 50
-    val companies = args.getOrNull(1)?.toIntOrNull() ?: 8
-    val volatility = args.getOrNull(2)?.toDoubleOrNull() ?: 0.20
+    val companies = args.getOrNull(1)?.toIntOrNull() ?: 10
+    val volatility = args.getOrNull(2)?.toDoubleOrNull() ?: 0.25
     val seed = args.getOrNull(3)?.toLongOrNull() ?: 42L
     val research = args.getOrNull(4)?.let { value ->
         MarketResearchLevel.values().firstOrNull { it.name.equals(value, ignoreCase = true) }
@@ -90,15 +90,15 @@ private fun runSingle(args: List<String>) {
 
 private fun runBatch(args: List<String>) {
     val years = args.getOrNull(0)?.toIntOrNull() ?: 40
-    val companies = args.getOrNull(1)?.toIntOrNull() ?: 6
+    val companies = args.getOrNull(1)?.toIntOrNull() ?: 10
     val firstSeed = args.getOrNull(2)?.toLongOrNull() ?: 1L
     val seedCount = args.getOrNull(3)?.toIntOrNull() ?: 5
     val volatilityLevels = args.getOrNull(4)
         ?.split(',')
         ?.mapNotNull { it.toDoubleOrNull() }
         ?.takeIf { it.isNotEmpty() }
-        ?: listOf(0.05, 0.20, 0.35)
-    val blackSwanProbability = args.getOrNull(5)?.toDoubleOrNull() ?: 0.22
+        ?: listOf(0.05, 0.25, 0.45)
+    val blackSwanProbability = args.getOrNull(5)?.toDoubleOrNull() ?: 0.30
 
     val config = BatchExperimentConfig(
         years = years,
