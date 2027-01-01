@@ -24,6 +24,7 @@ Tiny documentation-only corrections may be committed directly to `dev`. Never fo
 - `./gradlew :simulation-core:test`
 - `./gradlew :simulation-runner:test`
 - `./gradlew :app:assembleDebug`
+- `./gradlew :simulation-runner:run --args="batch 25 6 1 2 0.05,0.25,0.45 0.22"`
 
 Add/update tests for every economic rule change. Formula changes must include the expected effect and the experiment used to verify it.
 
@@ -40,8 +41,10 @@ Do not silently turn provisional numbers into final rules.
 ## Simulation experiment rules
 
 - Every experiment records config and random seed.
+- The batch runner crosses player strategies, research levels, volatility levels and a fixed seed range.
 - Use identical seed sets when comparing engine versions.
 - Use multiple seeds for balance conclusions.
+- Review the batch CI artifact `batch-summary.csv`; do not infer balance from a single seed.
 - Test short/long, low/high volatility, low/high company entry.
 - Preserve CSV/report outputs when they explain a change.
 - One run is not evidence of balance.
