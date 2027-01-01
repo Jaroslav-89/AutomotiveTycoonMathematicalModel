@@ -362,7 +362,7 @@ class SimulationEngine {
                     segment,
                     structuralPreferencePhase
                 )
-                val drift = (trendTarget - preferenceWeights.getValue(segment)) * 0.022
+                val drift = (trendTarget - preferenceWeights.getValue(segment)) * 0.045
                 val noise = random.nextDouble(-1.0, 1.0) *
                     config.demandVolatility * 0.015
                 preferenceWeights[segment] = (

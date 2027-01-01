@@ -320,7 +320,11 @@ class SimulationEngineTest {
             snapshots.map { it.inputCostIndex }.min() > 0.025)
         assertTrue(snapshots.map { it.segmentTrendCycleIndex }.min() < -0.8)
         assertTrue(snapshots.map { it.segmentTrendCycleIndex }.max() > 0.8)
-        assertTrue(leadingSegments.size >= 4, "Long-run demand leadership should rotate across segments.")
+        assertEquals(
+            MarketSegment.values().toSet(),
+            leadingSegments,
+            "Every segment should lead demand during a sufficiently long multi-decade simulation."
+        )
     }
 
     @Test

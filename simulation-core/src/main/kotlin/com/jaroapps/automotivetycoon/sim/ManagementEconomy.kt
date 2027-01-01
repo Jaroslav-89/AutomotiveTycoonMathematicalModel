@@ -144,7 +144,7 @@ internal object MarketRegime {
 
     fun segmentPreferenceTarget(segment: MarketSegment, phase: Double): Double {
         val segmentPhase = phase + segment.ordinal * 2.0 * PI / MarketSegment.values().size
-        return (segment.initialDemandWeight + 0.13 * sin(segmentPhase))
+        return (segment.initialDemandWeight + 0.20 * sin(segmentPhase))
             .coerceAtLeast(0.018)
     }
 
