@@ -162,7 +162,7 @@ class SimulationEngineTest {
     }
 
     @Test
-    fun `under-capitalized player can go bankrupt in a persistently tiny market`() {
+    fun `even a financially disciplined director can fail in a structurally tiny market`() {
         val result = SimulationEngine().run(
             SimulationConfig(
                 years = 5,
@@ -173,6 +173,7 @@ class SimulationEngineTest {
                 annualEntryProbability = 0.0,
                 blackSwanProbabilityPerYear = 0.0,
                 playerResearchLevel = MarketResearchLevel.NONE,
+                playerDirector = DirectorArchetype.FINANCIAL_STEWARD,
                 startingPlayerCash = 40_000_000.0,
                 randomSeed = 17L
             )
@@ -325,6 +326,39 @@ class SimulationEngineTest {
             leadingSegments,
             "Every segment should lead demand during a sufficiently long multi-decade simulation."
         )
+    }
+
+    @Test
+    fun `turnaround director can survive a long volatile market while facing severe quarters`() {
+        val result = SimulationEngine().run(
+            SimulationConfig(
+                years = 100,
+                startingCompanies = 10,
+                demandVolatility = 0.45,
+                annualEntryProbability = 0.30,
+                blackSwanProbabilityPerYear = 0.30,
+                randomSeed = 2001L,
+                playerStrategy = StrategyProfile.PREMIUM,
+                playerResearchLevel = MarketResearchLevel.ADVANCED,
+                playerDirector = DirectorArchetype.TURNAROUND_SPECIALIST
+            )
+        )
+
+        assertTrue(result.playerFinal?.isActive == true)
+        val playerQuarters = result.history.mapNotNull { snapshot ->
+            snapshot.companies.firstOrNull { it.isPlayer }
+        }
+        assertTrue(playerQuarters.any { it.operatingProfit < 0.0 })
+
+        var peakCash = 0.0
+        var maxDrawdown = 0.0
+        playerQuarters.forEach { quarter ->
+            peakCash = maxOf(peakCash, quarter.cash)
+            if (peakCash > 0.0) {
+                maxDrawdown = maxOf(maxDrawdown, (peakCash - quarter.cash) / peakCash)
+            }
+        }
+        assertTrue(maxDrawdown > 0.02, "Survival should not imply immunity from cash drawdowns.")
     }
 
     @Test
