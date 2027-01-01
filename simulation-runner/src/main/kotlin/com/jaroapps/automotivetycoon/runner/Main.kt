@@ -99,6 +99,7 @@ private fun runBatch(args: List<String>) {
         ?.takeIf { it.isNotEmpty() }
         ?: listOf(0.05, 0.25, 0.45)
     val blackSwanProbability = args.getOrNull(5)?.toDoubleOrNull() ?: 0.30
+    val outputFileName = args.getOrNull(6) ?: "batch-summary.csv"
 
     val config = BatchExperimentConfig(
         years = years,
@@ -120,7 +121,7 @@ private fun runBatch(args: List<String>) {
     println("Running deterministic scenario matrix...")
 
     val result = BatchSimulationRunner().run(config)
-    val csv = File("batch-summary.csv")
+    val csv = File(outputFileName)
     csv.writeText(buildString {
         appendLine(
             "strategy,research_level,demand_volatility,runs,player_bankruptcies," +
