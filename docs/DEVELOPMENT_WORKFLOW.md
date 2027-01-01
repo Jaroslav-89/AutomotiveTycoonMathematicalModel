@@ -25,7 +25,7 @@ Tiny documentation-only corrections may be committed directly to `dev`. Never fo
 - `./gradlew :simulation-runner:test`
 - `./gradlew :app:assembleDebug`
 - `./gradlew :simulation-runner:run --args="batch 25 10 1 5 0.05,0.25,0.45 0.30 batch-summary-25y.csv"`
-- `./gradlew :simulation-runner:run --args="batch 100 10 1001 3 0.25 0.30 batch-summary-100y.csv"`
+- `./gradlew :simulation-runner:run --args="batch 100 10 1001 3 0.05,0.25,0.45 0.30 batch-summary-100y.csv"`
 
 Add/update tests for every economic rule change. Formula changes must include the expected effect and the experiment used to verify it.
 
@@ -57,7 +57,7 @@ Keep simulation-core independent from Android. Prefer immutable public results a
 
 ## Standard simulation matrices
 
-The current CI checks a 25-year matrix (360 runs) and a 100-year persistence matrix (72 runs). Keep the CSV outputs separate and compare the same strategies/research levels. Before calling the economy balanced, inspect whether the relative forecast error decreases with paid research and whether strategic rankings change or converge over the longer horizon.
+The current CI checks a 25-year matrix (360 runs) and a 100-year persistence matrix (216 runs across three volatility levels). Keep the CSV outputs separate and compare the same strategies/research levels. Before calling the economy balanced, inspect whether the relative forecast error decreases with paid research and whether strategic rankings change or converge over the longer horizon.
 
 
 ## Stacked feature development

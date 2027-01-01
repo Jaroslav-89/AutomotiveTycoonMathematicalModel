@@ -40,8 +40,8 @@ jobs:
       - name: Run 25-year market scenario matrix
         run: gradle :simulation-runner:run --args="batch 25 10 1 5 0.05,0.25,0.45 0.30 batch-summary-25y.csv"
 
-      - name: Run 100-year strategy persistence matrix
-        run: gradle :simulation-runner:run --args="batch 100 10 1001 3 0.25 0.30 batch-summary-100y.csv"
+      - name: Run 100-year multi-volatility strategy persistence matrix
+        run: gradle :simulation-runner:run --args="batch 100 10 1001 3 0.05,0.25,0.45 0.30 batch-summary-100y.csv"
 
       - name: Build Android debug APK
         run: gradle :app:assembleDebug
