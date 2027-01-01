@@ -330,3 +330,6 @@ The first management-plan implementation adds explicit immutable contracts witho
 Annual budget validation includes year-to-date plus current-quarter allocations. Production cannot exceed current capacity. The validator rejects negative/non-finite costs, infeasible price multipliers, invalid periods and spending beyond current cash. Falling below the desired cash reserve is a warning rather than an automatic rejection, allowing a player to knowingly accept liquidity risk.
 
 This first slice is deliberately not yet wired into `SimulationEngine.run`: the existing prototype still calculates prices, production and marketing automatically. The new orders establish the shared boundary to be connected in a separate task, after the contract and edge cases are validated. This keeps current benchmark results unchanged.
+
+
+Market-research subscription is a distinct spending category from product R&D. The quarterly plan must allocate exactly the selected `MarketResearchLevel.quarterlyCost`; that amount is included in year-to-date annual-budget checks and current-cash feasibility. This prevents a plan from choosing a paid research tier while omitting its recurring cost.

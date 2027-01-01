@@ -17,6 +17,7 @@ class ManagementPlansTest {
         marketResearchLevel = MarketResearchLevel.ADVANCED,
         annualSpendingLimits = ManagementSpending(
             marketing = 8_000_000.0,
+            marketResearch = 4_000_000.0,
             researchAndDevelopment = 12_000_000.0,
             capitalInvestment = 5_000_000.0
         ),
@@ -30,6 +31,7 @@ class ManagementPlansTest {
         targetInventoryUnits = 1_200,
         plannedSpending = ManagementSpending(
             marketing = 2_000_000.0,
+            marketResearch = MarketResearchLevel.ADVANCED.quarterlyCost,
             researchAndDevelopment = 1_000_000.0,
             capitalInvestment = 500_000.0
         )
@@ -41,6 +43,7 @@ class ManagementPlansTest {
         availableProductionCapacity = 6_000,
         yearToDateSpending = ManagementSpending(
             marketing = 1_000_000.0,
+            marketResearch = 1_500_000.0,
             researchAndDevelopment = 2_000_000.0,
             capitalInvestment = 500_000.0
         )
@@ -84,7 +87,7 @@ class ManagementPlansTest {
         assertEquals(1.05, orders.priceMultiplier)
         assertEquals(5_000, orders.plannedProductionUnits)
         assertEquals(1_200, orders.targetInventoryUnits)
-        assertEquals(3_500_000.0, orders.spending.total)
+        assertEquals(4_250_000.0, orders.spending.total)
     }
 
     @Test
@@ -213,6 +216,25 @@ class ManagementPlansTest {
 
         assertEquals(ProposalReviewStatus.REJECTED, rejected.status)
         assertNull(rejected.approvedPlan)
+    }
+
+    @Test
+    fun manualModeDoesNotAllowDirectorRecommendations() {
+        assertFalse(ManagementMode.MANUAL.allowsDirectorProposals)
+        assertTrue(ManagementMode.DIRECTOR_ASSISTED.allowsDirectorProposals)
+    }
+
+    @Test
+    fun selectedMarketResearchTierMustBeBudgetedAtItsRecurringQuarterlyCost() {
+        val underfunded = quarterlyPlan.copy(
+            plannedSpending = quarterlyPlan.plannedSpending.copy(marketResearch = 0.0)
+        )
+        val result = ManagementPlanValidator.validate(annualPlan, underfunded, context)
+
+        assertFalse(result.isValid)
+        assertTrue(result.issues.any {
+            it.code == PlanIssueCode.MARKET_RESEARCH_SPEND_MISMATCH
+        })
     }
 
     @Test

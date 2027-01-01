@@ -55,6 +55,7 @@ Do not silently turn provisional numbers into final rules.
 
 - Annual budgets are spending ceilings, not mandatory spending targets.
 - Quarterly budget validation must include year-to-date spending.
+- The selected market-research tier's recurring quarterly cost must be represented explicitly in the quarterly spending plan and annual research budget.
 - Manual player plans, player-approved director proposals and AI plans must use the same validator and execution mapping.
 - Rejected proposals must never produce executable orders.
 - Validation must report errors/warnings and must not silently clamp or rewrite submitted decisions.

@@ -6,6 +6,10 @@ enum class ManagementMode {
     DIRECTOR_ASSISTED
 }
 
+/** Manual mode never creates player-director recommendations. */
+val ManagementMode.allowsDirectorProposals: Boolean
+    get() = this == ManagementMode.DIRECTOR_ASSISTED
+
 data class PlanningPeriod(
     val year: Int,
     val quarter: Int
@@ -24,11 +28,13 @@ enum class ManagementPlanSource {
 
 data class ManagementSpending(
     val marketing: Double = 0.0,
+    /** Recurring market-intelligence subscription selected by MarketResearchLevel. */
+    val marketResearch: Double = 0.0,
     val researchAndDevelopment: Double = 0.0,
     val capitalInvestment: Double = 0.0
 ) {
     val total: Double
-        get() = marketing + researchAndDevelopment + capitalInvestment
+        get() = marketing + marketResearch + researchAndDevelopment + capitalInvestment
 }
 
 /** Annual strategic direction and spending ceilings. Limits are not spend targets. */
@@ -198,6 +204,7 @@ enum class PlanIssueCode {
     INVALID_FINANCIAL_VALUE,
     NEGATIVE_SPENDING,
     ANNUAL_BUDGET_EXCEEDED,
+    MARKET_RESEARCH_SPEND_MISMATCH,
     INVALID_PRICE_MULTIPLIER,
     NEGATIVE_PRODUCTION,
     PRODUCTION_EXCEEDS_CAPACITY,
@@ -299,6 +306,7 @@ object ManagementPlanValidator {
         fun validateSpending(spending: ManagementSpending, prefix: String) {
             listOf(
                 "marketing" to spending.marketing,
+                "marketResearch" to spending.marketResearch,
                 "researchAndDevelopment" to spending.researchAndDevelopment,
                 "capitalInvestment" to spending.capitalInvestment
             ).forEach { (field, amount) ->
@@ -332,6 +340,8 @@ object ManagementPlanValidator {
         val budgetChecks = listOf(
             Triple("marketing", annualPlan.annualSpendingLimits.marketing,
                 quarterlyPlan.plannedSpending.marketing) to context.yearToDateSpending.marketing,
+            Triple("marketResearch", annualPlan.annualSpendingLimits.marketResearch,
+                quarterlyPlan.plannedSpending.marketResearch) to context.yearToDateSpending.marketResearch,
             Triple("researchAndDevelopment", annualPlan.annualSpendingLimits.researchAndDevelopment,
                 quarterlyPlan.plannedSpending.researchAndDevelopment) to
                 context.yearToDateSpending.researchAndDevelopment,
@@ -353,6 +363,18 @@ object ManagementPlanValidator {
                     "Year-to-date plus this quarter's spending exceeds the approved annual limit."
                 )
             }
+        }
+
+        val plannedMarketResearchSpend = quarterlyPlan.plannedSpending.marketResearch
+        val requiredMarketResearchSpend = annualPlan.marketResearchLevel.quarterlyCost
+        if (plannedMarketResearchSpend.isFinite() && plannedMarketResearchSpend >= 0.0 &&
+            kotlin.math.abs(plannedMarketResearchSpend - requiredMarketResearchSpend) > 0.000001
+        ) {
+            issue(
+                PlanIssueCode.MARKET_RESEARCH_SPEND_MISMATCH,
+                "plannedSpending.marketResearch",
+                "Quarterly market-research spending must match the selected research level's recurring cost."
+            )
         }
 
         if (!quarterlyPlan.priceMultiplier.isFinite() ||
@@ -390,6 +412,7 @@ object ManagementPlanValidator {
         val quarterSpend = quarterlyPlan.plannedSpending.total
         val spendingValuesAreValid = listOf(
             quarterlyPlan.plannedSpending.marketing,
+            quarterlyPlan.plannedSpending.marketResearch,
             quarterlyPlan.plannedSpending.researchAndDevelopment,
             quarterlyPlan.plannedSpending.capitalInvestment
         ).all { it.isFinite() && it >= 0.0 }
