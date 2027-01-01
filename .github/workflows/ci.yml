@@ -38,7 +38,7 @@ jobs:
         run: gradle :simulation-core:test :simulation-runner:test
 
       - name: Run reproducible market scenario matrix
-        run: gradle :simulation-runner:run --args="batch 25 6 1 2 0.05,0.25,0.45 0.22"
+        run: gradle :simulation-runner:run --args="batch 25 10 1 5 0.05,0.25,0.45 0.30"
 
       - name: Build Android debug APK
         run: gradle :app:assembleDebug
