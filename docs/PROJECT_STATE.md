@@ -153,3 +153,29 @@ Current latest commits should be checked directly in GitHub; do not assume the p
 3. Compare 25-year vs 100-year cash rankings and bankruptcy rates. If premium remains dominant, investigate product lifecycle, capital intensity, recession sensitivity, premium demand saturation, and entrant response.
 4. Confirm MAPE falls monotonically with research tier across strategy/volatility cells, then assess whether research costs are appropriately valued.
 5. Keep PR in Draft until both matrices and APK succeed and the result has been reviewed.
+
+
+## Статус после добавления 100-летней матрицы — 2027-01-01
+
+Текущий HEAD feature-ветки на момент записи: `1bac6f83c5c69853f094677d47fdf8c263ad0bda`.
+
+CI для текущего HEAD:
+- Push workflow #74: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53138521538
+- PR workflow #75: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53138523359
+- На момент записи PR workflow прошёл checkout/JDK/Android SDK/Gradle и выполняет JVM-тесты. Пакетные матрицы и Android APK ещё не подтверждены на этом HEAD.
+
+### Новая CI-матрица (после успешного baseline #57)
+
+CI теперь должен формировать:
+1. `batch-summary-25y.csv`: 25 лет, 10 компаний, 6 стратегий × 4 исследования × 3 уровня волатильности × 5 seed = 360 запусков.
+2. `batch-summary-100y.csv`: 100 лет, 10 компаний, 6 стратегий × 4 исследования × один уровень волатильности (0.25) × 3 seed = 72 запуска.
+
+Для каждой ячейки batch summary содержит медианные денежные остатки игрока/отрасли, частоту банкротств игрока, средние входы/банкротства/события/непроданные запасы и относительную ошибку прогноза игрока.
+
+После CI обязательно открыть оба CSV. Главный вопрос 100-летнего теста: сохраняет ли премиальная стратегия чрезмерное преимущество, или многолетние циклы спроса, новые фирмы и ошибочные прогнозы меняют расстановку сил.
+
+### Подтверждённый baseline модели 0.4
+Успешная сборка и 360-run матрица на commit `b3f9920b5d3889746626ebc2658901f5ada7e596`:
+https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53137884986
+
+Результаты подробно записаны в `docs/MARKET_MODEL_EXPERIMENTS.md`. Эта сборка предшествует относительному MAPE и 100-летней матрице; её artifact не считать APK текущего HEAD.
