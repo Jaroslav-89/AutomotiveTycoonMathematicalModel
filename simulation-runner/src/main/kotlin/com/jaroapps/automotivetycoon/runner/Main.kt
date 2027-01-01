@@ -175,7 +175,7 @@ private fun runBatch(args: List<String>) {
                 "vol=${formatNumber(row.demandVolatility)} " +
                 "cash=${formatMoney(row.medianPlayerCash)} " +
                 "bankrupt=${formatNumber(row.playerBankruptcyRate * 100)}% " +
-                "forecastMAE=${formatNumber(row.averagePlayerForecastError)} units"
+                "forecastMAPE=${formatNumber(row.averagePlayerForecastErrorRate * 100)}%"
         )
     }
 }
