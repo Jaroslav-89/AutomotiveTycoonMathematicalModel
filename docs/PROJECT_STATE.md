@@ -37,7 +37,7 @@
 - Checkout, JDK 17, установка Android SDK и Gradle 9.6.0 — успешно.
 - `:simulation-core:test` и `:simulation-runner:test` — шаг JVM-тестов завершился успешно.
 - `:app:assembleDebug` — на момент последней проверки ещё выполнялся; успешная сборка APK пока не подтверждена.
-- Workflow: https://github.com/Jarослав-89/AutomotiveTycoonMathematicalModel/actions/runs/53131808344
+- Workflow: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53131808344
 
 Первоначальная ошибка CI была в установке устаревшего SDK-пакета `tools`; workflow изменён на явные `platform-tools`, `platforms;android-36` и `build-tools;36.0.0`.
 
