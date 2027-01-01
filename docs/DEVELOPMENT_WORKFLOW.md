@@ -58,3 +58,8 @@ Keep simulation-core independent from Android. Prefer immutable public results a
 ## Standard simulation matrices
 
 The current CI checks a 25-year matrix (360 runs) and a 100-year persistence matrix (72 runs). Keep the CSV outputs separate and compare the same strategies/research levels. Before calling the economy balanced, inspect whether the relative forecast error decreases with paid research and whether strategic rankings change or converge over the longer horizon.
+
+
+## Stacked feature development
+
+When a substantial feature depends on an unmerged Draft PR, do not branch from an older dev and accidentally omit that work. Create a follow-on feature branch from the current feature PR head and open a stacked Draft PR targeting that feature branch. After the base PR is reviewed and merged into dev, retarget the stacked PR to dev and rerun checks. Do not merge either PR without explicit review/approval.
