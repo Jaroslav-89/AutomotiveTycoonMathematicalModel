@@ -227,3 +227,71 @@ The director matrix has 252 summary cells (6 strategy profiles × 7 archetypes �
 Initial results show bankruptcies in every strategic profile when aggregated across director archetypes, while several profiles survive under disciplined/turnaround management. Some director profiles are very extreme in this sample (RECKLESS_PROMOTER 72/72 bankrupt; FINANCIAL_STEWARD and TURNAROUND_SPECIALIST 0/72). The sample is too small to treat these rates as calibrated probabilities. Long-run preference rotation test (70 years, seed 90817) confirms that each of the five segments becomes the top preference at least once.
 
 The model is not yet a full management game: player director is selected at simulation start, CEO succession is not present, and player strategic pivots/manual operating decisions remain future work. The current director vector is a deterministic management policy affecting observable decisions, not direct cash grants or bankruptcy odds.
+
+## Player management plans and director proposals
+
+### Modes and planning horizons
+
+The player's company has one explicit management mode:
+
+- `MANUAL`: no director is assigned. The player authors and submits annual and quarterly plans directly. The engine does not create director recommendations or silently choose values. The UI may prefill a draft from the previous period, but the player must submit it.
+- `DIRECTOR_ASSISTED`: a player-appointed director proposes a plan at the start of each game year and every quarter. The player may accept it unchanged, edit it and approve the edited version, or reject it and submit a manual plan. The director does not execute a player-company plan without player approval in the initial design.
+
+Use two typed planning horizons rather than one unstructured bag of settings:
+
+- `AnnualManagementPlan`: strategy, segment priorities, product/R&D priorities, annual spending envelopes, capacity/investment priorities, liquidity reserve and financing guardrails.
+- `QuarterlyOperatingPlan`: executable near-term decisions such as prices, production volumes, target inventory, quarterly marketing allocation and eligible project/investment actions.
+
+The annual plan constrains quarterly plans. A quarterly proposal that exceeds an approved annual envelope must carry an explicit variance and require confirmation to revise the annual plan. The first prototype can map these fields onto its existing single-product company model; later systems can extend the same contracts to multiple products, factories and loans.
+
+### Domain components
+
+Introduce the following pure domain concepts incrementally:
+
+- `ManagementMode` and `PlanningHorizon` — selected mode and annual/quarterly scope.
+- `AnnualManagementPlan` and `QuarterlyOperatingPlan` — typed proposed/approved values.
+- `DecisionContext` — immutable view of company, market, previous plan, approved annual limits and information available at the selected research level.
+- `DecisionProposal<TPlan>` — proposal ID, company ID, period, director profile, based-on state/version, plan values, rationale, forecast ranges, confidence and validation warnings.
+- `ProposalStatus` — `PROPOSED`, `ACCEPTED`, `MODIFIED_AND_ACCEPTED` or `REJECTED`.
+- `ApprovedManagementPlan` — immutable plan snapshot passed to the simulation step, with source (director proposal or manual input) and approval history.
+- `PlanValidationResult` — feasibility status plus field-specific errors/warnings; validation must not silently clamp or rewrite player choices.
+
+### Services and data flow
+
+Keep the proposal process outside Android and separate it from economic execution:
+
+1. `DecisionContextFactory` builds an immutable context from the current simulation state and permitted information.
+2. `DirectorDecisionPolicy` creates an annual or quarterly proposal using the director's traits/archetype, the current plan and available context. Given the same context, director profile and seed, proposal generation must be reproducible.
+3. `ManagementPlanValidator` verifies budgets, liquidity, production capacity, project prerequisites and contractual obligations.
+4. The player-facing layer displays the proposal and collects acceptance, edits or rejection. This layer belongs in the app, not in `simulation-core`.
+5. The accepted values become an immutable `ApprovedManagementPlan`.
+6. `ManagementPlanExecutor` maps the approved plan into the inputs consumed by the ordinary quarterly simulation. Manual and director-assisted plans use this same executor and the same economic formulas.
+7. The quarter result records the approved plan alongside actual outcomes so reports can compare plan with fact.
+
+AI companies use the same policy/validation/execution contracts but automatically approve their generated plan according to their own policy. There must not be a second, economically different AI-only execution path.
+
+### Director trait migration
+
+The current prototype's `DirectorEconomy` already applies traits to forecast accuracy, inventory, costs, refresh decisions, marketing and AI pivots. Do not remove these mechanisms in a single change. Before adding player-facing proposal generation, classify each existing trait effect as either:
+
+- **decision formation** — changes the values selected in the proposed plan (for example target inventory, price reaction or investment reserve); or
+- **execution capability** — changes a measurable operational outcome that is not already represented by a plan choice.
+
+A trait must not influence the same outcome twice through both proposal values and a direct execution modifier. Keep a compatibility adapter while migrating, and use focused tests to prove that manual plans are not secretly modified by an unassigned director.
+
+### State transitions and persistence
+
+A proposal is not an executable order. The only valid transition into execution is through an approved plan. Store the proposal revision, player edits, final approved values, source and period. Rejected proposals remain in history but never reach the engine. A saved game must preserve approved plans and decision history so continuing a game is deterministic and auditable.
+
+### Required tests
+
+- identical context, director profile and seed produce identical proposals;
+- `MANUAL` mode creates no director proposal and requires a valid player-authored plan;
+- accepting a proposal unchanged produces the same approved values;
+- editing one field changes only the intended plan field;
+- rejecting a proposal cannot affect company state;
+- invalid budgets/capacity/prerequisites are reported and are not silently corrected;
+- manual and director-assisted approved plans pass through the same executor;
+- AI approval does not bypass validation;
+- proposals use only information visible at the configured research level and never read future market outcomes.
+
