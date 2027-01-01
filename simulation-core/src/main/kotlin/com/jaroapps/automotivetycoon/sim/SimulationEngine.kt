@@ -255,7 +255,7 @@ class SimulationEngine {
             // 4) The market now changes. These movements are not known when
             // production is planned, so a forecast can become wrong this quarter.
             val macroNoise = random.nextDouble(-1.0, 1.0) *
-                (0.003 + config.demandVolatility * 0.035)
+                (0.006 + config.demandVolatility * 0.060)
             purchasingPower = (
                 purchasingPower + (1.0 - purchasingPower) * 0.018 + macroNoise
             ).coerceIn(0.55, 1.55)
@@ -322,7 +322,8 @@ class SimulationEngine {
             val eventPreferenceMultipliers = eventPreferenceMultipliers(event)
             val adjustedWeights = MarketSegment.values().associateWith { segment ->
                 preferenceWeights.getValue(segment) *
-                    eventPreferenceMultipliers.getValue(segment)
+                    eventPreferenceMultipliers.getValue(segment) *
+                    MarketEconomy.incomePreferenceMultiplier(segment, purchasingPower)
             }
             val adjustedWeightTotal = adjustedWeights.values.sum().coerceAtLeast(0.0001)
 

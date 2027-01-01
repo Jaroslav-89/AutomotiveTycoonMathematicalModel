@@ -1,7 +1,6 @@
 package com.jaroapps.automotivetycoon.sim
 
 import kotlin.math.exp
-import kotlin.math.max
 
 /**
  * Deterministic market formulas. The simulation engine owns state and randomness.
@@ -31,6 +30,23 @@ internal object MarketEconomy {
         val exponent = (4.0 * segment.priceElasticity * (priceToBudgetRatio - 1.0))
             .coerceIn(-30.0, 30.0)
         return (1.0 / (1.0 + exp(exponent))).coerceIn(0.08, 1.0)
+    }
+
+
+    /**
+     * Moves segment preference with household purchasing power. Value segments
+     * gain relative weight in downturns; discretionary premium/sport segments
+     * gain weight when household budgets expand.
+     */
+    fun incomePreferenceMultiplier(
+        segment: MarketSegment,
+        purchasingPower: Double
+    ): Double {
+        if (!purchasingPower.isFinite()) return 1.0
+        val exponent = (
+            segment.buyerIncomeSensitivity * (purchasingPower - 1.0)
+        ).coerceIn(-1.0, 1.0)
+        return exp(exponent).coerceIn(0.35, 2.0)
     }
 
     /** Design freshness decays with model age; periodic refreshes reset that age. */

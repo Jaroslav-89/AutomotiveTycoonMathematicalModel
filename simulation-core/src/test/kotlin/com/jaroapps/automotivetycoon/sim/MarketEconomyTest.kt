@@ -29,6 +29,29 @@ class MarketEconomyTest {
         assertTrue(expensivePremium < 1.0)
     }
 
+
+    @Test
+    fun `income shifts preference from value segments to discretionary segments`() {
+        val lowIncomeEconomy = MarketEconomy.incomePreferenceMultiplier(
+            MarketSegment.ECONOMY, 0.80
+        )
+        val highIncomeEconomy = MarketEconomy.incomePreferenceMultiplier(
+            MarketSegment.ECONOMY, 1.20
+        )
+        val lowIncomePremium = MarketEconomy.incomePreferenceMultiplier(
+            MarketSegment.PREMIUM, 0.80
+        )
+        val highIncomePremium = MarketEconomy.incomePreferenceMultiplier(
+            MarketSegment.PREMIUM, 1.20
+        )
+
+        assertEquals(1.0, MarketEconomy.incomePreferenceMultiplier(MarketSegment.SUV, 1.0))
+        assertTrue(lowIncomeEconomy > highIncomeEconomy)
+        assertTrue(lowIncomePremium < highIncomePremium)
+        assertTrue(lowIncomeEconomy > lowIncomePremium)
+        assertTrue(highIncomePremium > highIncomeEconomy)
+    }
+
     @Test
     fun `empty offer list does not erase potential demand`() {
         assertEquals(

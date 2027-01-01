@@ -10,14 +10,16 @@ enum class MarketSegment(
     val fixedOverheadMultiplier: Double,
     /** Relative engineering and model-development cost. */
     val productDevelopmentCostMultiplier: Double,
+    /** Income sensitivity of segment interest, negative for value segments. */
+    val buyerIncomeSensitivity: Double,
     val priceElasticity: Double,
     val designObsolescenceRate: Double
 ) {
-    ECONOMY("Budget", 0.30, 20_000.0, 1.00, 0.90, 0.85, 1.75, 0.006),
-    FAMILY("Family", 0.25, 31_000.0, 1.06, 1.00, 1.00, 1.45, 0.007),
-    SUV("SUV", 0.20, 38_000.0, 1.10, 1.10, 1.15, 1.20, 0.009),
-    SPORT("Sport", 0.10, 56_000.0, 1.22, 1.25, 1.45, 1.00, 0.014),
-    PREMIUM("Premium", 0.15, 72_000.0, 1.30, 1.40, 1.70, 0.70, 0.015)
+    ECONOMY("Budget", 0.30, 20_000.0, 1.00, 0.90, 0.85, -1.00, 1.75, 0.006),
+    FAMILY("Family", 0.25, 31_000.0, 1.06, 1.00, 1.00, -0.45, 1.45, 0.007),
+    SUV("SUV", 0.20, 38_000.0, 1.10, 1.10, 1.15, 0.05, 1.20, 0.009),
+    SPORT("Sport", 0.10, 56_000.0, 1.22, 1.30, 1.65, 0.65, 1.00, 0.014),
+    PREMIUM("Premium", 0.15, 72_000.0, 1.30, 1.55, 2.05, 1.00, 0.70, 0.015)
 }
 
 enum class StrategyProfile(
@@ -31,8 +33,8 @@ enum class StrategyProfile(
     MASS_MARKET("Mass market", MarketSegment.ECONOMY, 0.88, 0.62, 1.35, 0.89),
     FAMILY("Family", MarketSegment.FAMILY, 0.98, 0.76, 1.00, 0.92),
     SUV("SUV specialist", MarketSegment.SUV, 1.02, 0.72, 0.95, 0.94),
-    SPORT("Sports", MarketSegment.SPORT, 1.22, 0.88, 0.55, 0.95),
-    PREMIUM("Premium", MarketSegment.PREMIUM, 1.28, 0.92, 0.58, 0.96),
+    SPORT("Sports", MarketSegment.SPORT, 1.22, 0.88, 0.55, 0.98),
+    PREMIUM("Premium", MarketSegment.PREMIUM, 1.28, 0.92, 0.58, 1.00),
     NICHE("Niche specialist", MarketSegment.SPORT, 1.38, 0.95, 0.30, 0.91)
 }
 
