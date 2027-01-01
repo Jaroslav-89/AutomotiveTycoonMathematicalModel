@@ -8,7 +8,7 @@ Repository: Jaroslav-89/AutomotiveTycoonMathematicalModel
 
 Integration branch: dev.
 
-Current feature branch: feature/segmented-demand-and-product-lifecycle.
+Current base feature branch: feature/segmented-demand-and-product-lifecycle.\n\nCurrent follow-up branch: feature/strategic-systems-foundation (documentation/architecture foundation for long-term strategic systems).
 
 Draft PR #1: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/1
 - Base: dev.
@@ -191,6 +191,38 @@ Do not add arbitrary bankruptcy probabilities to force outcomes. Preserve determ
 
 CI run #53146297683 completed successfully and published the debug APK plus both CSV reports. Artifact archive expires 2027-04-01. Use the run's uploaded artifact for current build/results.
 
+## Long-term strategic direction — design foundation
+
+A follow-up documentation task records the target direction for Automotive Tycoon as an automotive business ecosystem, not only a single-product manufacturer simulator.
+
+Design coverage includes brand awareness/reputation/satisfaction/loyalty; multi-model portfolios; engineering projects; own and contract manufacturing; IP licensing/royalties; loans and debt service; policy-vector AI directors and competitor intelligence; private investment, shares, voting control, dividends, subsidiaries and corporate groups; M&A and distressed-asset auctions; motorsport teams, partnerships and sponsorship.
+
+Critical architecture rules:
+- Corporate cash is distinct from shareholder wealth.
+- Equity ownership, voting control and dividend rights are distinct.
+- Loyalty belongs to a brand, not automatically to its legal owner.
+- IP ownership differs from licensed usage; product development differs from manufacturing.
+- Debt is represented by contractual obligations/cash flows.
+- AI must not access hidden future information.
+- Motorsport effects are delayed and causal, not arbitrary sales multipliers.
+
+These are design/architecture plans only. Prototype 0.6.3 behavior and benchmark results are unchanged. The intended migration is incremental and backward-compatible; no full enterprise architecture rewrite is planned.
+
+## Current development task
+
+Branch: feature/strategic-systems-foundation, created from PR #2 HEAD f4bf4e9c93e093950dfc34c9de3c3aa5e3381bb5.
+
+Documentation commits:
+- GAME_DESIGN.md — 77d43f6209346c0121bb84e83728671510faa8ce
+- TECHNICAL_ARCHITECTURE.md — 5912d3b42824e8bb5d071ba4c85fc0f432c55fd4
+- MARKET_MODEL_EXPERIMENTS.md — 5a9e434ef5bae20a591bad43731b4dbccebdf7d1
+- PROJECT_STATE.md and README.md — updated on this branch.
+
+Stacked Draft PR #3: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/3
+- Base: feature/segmented-demand-and-product-lifecycle (PR #2).
+- Head: feature/strategic-systems-foundation.
+- Keep Draft; do not merge without explicit user approval.
+
 ## Instructions for the next development session
 
-Read README.md, docs/GAME_DESIGN.md, docs/TECHNICAL_ARCHITECTURE.md, docs/MARKET_MODEL_EXPERIMENTS.md and this file first. Check GitHub branch/PR status before changing code. Continue from feature/segmented-demand-and-product-lifecycle. Keep PR #2 Draft and do not merge. Make changes in scoped commits, run JVM tests and both matrices, inspect CSVs, and update this file plus MARKET_MODEL_EXPERIMENTS.md after each completed experiment.
+Read README.md, docs/GAME_DESIGN.md, docs/TECHNICAL_ARCHITECTURE.md, docs/MARKET_MODEL_EXPERIMENTS.md and this file first. Check GitHub branch/PR status before changing code. Continue from feature/strategic-systems-foundation. Keep PR #1, #2 and #3 Draft and do not merge. Run relevant JVM tests and both matrices for economic changes, inspect CSVs, and update this file plus MARKET_MODEL_EXPERIMENTS.md after each completed experiment.
