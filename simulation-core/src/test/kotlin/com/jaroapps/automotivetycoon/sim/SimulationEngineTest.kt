@@ -371,6 +371,7 @@ class SimulationEngineTest {
             blackSwanProbabilityPerYear = 0.0,
             randomSeed = 8812L,
             playerDirector = DirectorArchetype.BALANCED,
+            startingPlayerCash = 1_000_000_000.0,
             playerDirectorAppointments = listOf(
                 DirectorAppointment(2, 2, DirectorArchetype.TURNAROUND_SPECIALIST),
                 DirectorAppointment(3, 1, DirectorArchetype.MARKET_ADAPTER)
