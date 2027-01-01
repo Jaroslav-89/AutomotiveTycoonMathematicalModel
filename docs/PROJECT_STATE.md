@@ -402,3 +402,31 @@ Run: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/ru
 Artifact ID: `18408152163`, `automotive-tycoon-lab-debug` (APK + 25y/100y/management CSV).
 
 Документационный коммит `f5a0d8b142b2dab87da46e4baefe7b0aee8ca6ee` также прошёл CI #119 SUCCESS. Этот текущий Project State фиксирует дополнения к стресс-тестам; PR #5 остаётся Draft.
+
+
+## Следующий этап менеджмента: прибыльность сегментов по эпохам — PR #6
+
+Активная ветка: `feature/management-era-diagnostics`.  
+Draft PR #6: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/6  
+Base: `feature/director-management-and-market-cycles` (Draft PR #5). PR #6 открыт, Draft, не слит.
+
+Последний code commit: `fd05a327629a656468ca8b592febe13b32b4ec01`.
+
+### Изменения
+
+- Матрица директора расширена с двух до пяти seed на каждую ячейку: 6 стратегий × 7 архетипов × 2 уровня research × 3 уровня volatility × 5 seed = 1,260 запусков. Используются seed 2001–2005; первые два seed сохранены относительно предыдущей выборки.
+- Batch report теперь экспортирует отдельный `batch-epochs-management-100y.csv`: десятилетие × рыночный сегмент, AI-only operating profit/revenue, прибыль на активный AI company-quarter, operating margin, доля прибыльных кварталов, средняя доля рыночных предпочтений, AI pivots in/out и AI bankruptcies.
+- Игрок исключён из отраслевых AI-диагностик, чтобы его выбранная стратегия не входила в знаменатель отраслевой прибыли.
+- В квартальном снимке отделены `focus` (стратегия после решения о pivot) и `operatingSegment` (сегмент, в котором фактически получен текущий квартальный P&L); `operatedThisQuarter` исключает неработающие snapshots из показателей прибыльности.
+- Добавлен тест на покрытие двух десятилетий и пяти сегментов, границы и конечность метрик. Обновлены README, workflow и technical architecture.
+
+### Валидация
+
+CI run #124: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53159621048  
+На момент последнего обновления документации запуск оставался `in_progress` на шаге JVM tests; матрицы и Android APK ещё не подтверждены. Run #123 на промежуточном commit superseded и не является финальной проверкой текущего head.
+
+### Ограничения интерпретации
+
+Epoch report агрегирует AI-компании по всей матрице управления, а не по отдельному сочетанию стратегии игрока/директора/research/volatility. Это описание отраслевой динамики в смешанном наборе сценариев, а не причинное сравнение стратегий. Для контролируемых сравнений использовать scenario summary; не переносить среднюю прибыльность сегмента на любую компанию или любой архетип.
+  
+Следующий шаг: дождаться полного CI на актуальном head, скачать оба management CSV, проверить размеры/суммы/временные границы отчёта, разобрать десятилетия и обновить раздел результатов фактическими числами. Только после этого обсуждать калибровку правил.
