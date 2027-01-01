@@ -455,15 +455,16 @@ class SimulationEngine {
                 val effectiveCostRatio = MarketEconomy.effectiveProductionCostRatio(
                     company.productionCostRatio,
                     experienceYears
-                )
+                ) * DirectorEconomy.productionCostMultiplier(company.directorTraits)
                 val modelAttractiveness = MarketEconomy.modelAgeAppealMultiplier(
                     company.focus,
                     company.modelAgeQuarters
                 )
                 val productionCashCost =
-                    actualProduction * company.price * effectiveCostRatio
+                    actualProduction * company.price * effectiveCostRatio * inputCostIndex
                 val fixedCosts = (5_800_000.0 + company.capacity * 165.0) *
-                    company.focus.fixedOverheadMultiplier
+                    company.focus.fixedOverheadMultiplier *
+                    DirectorEconomy.fixedCostMultiplier(company.directorTraits)
                 val marketingCosts = 750_000.0 + company.brand.awareness * 850_000.0
                 val researchExpense = if (company.isPlayer) {
                     config.playerResearchLevel.quarterlyCost
@@ -471,9 +472,9 @@ class SimulationEngine {
                     250_000.0 + company.forecastAccuracy * 950_000.0
                 }
                 val storageCosts = company.inventory * company.price *
-                    effectiveCostRatio * 0.008
+                    effectiveCostRatio * inputCostIndex * 0.008
                 val obsolescenceCosts = company.inventory * company.price *
-                    effectiveCostRatio * 0.004
+                    effectiveCostRatio * inputCostIndex * 0.004
                 val eventDisruptionCosts = if (
                     event?.type == MarketEventType.SUPPLY_CHAIN_CRISIS
                 ) {
@@ -507,7 +508,10 @@ class SimulationEngine {
                     referencePrice = company.focus.referencePrice,
                     unitsSold = unitsSold,
                     actualDemand = actualDemand,
-                    marketingSpend = marketingCosts
+                    marketingSpend = marketingCosts,
+                    marketingEffectiveness = DirectorEconomy.marketingEffectiveness(
+                        company.directorTraits
+                    )
                 )
 
                 quarterMetrics += CompanyQuarterResult(
@@ -537,7 +541,9 @@ class SimulationEngine {
                     brandReputation = company.brand.reputation,
                     brandSatisfaction = company.brand.satisfaction,
                     brandLoyalty = company.brand.loyalty(company.focus),
-                    brandLoyaltyBySegment = company.brand.loyaltyBySegment
+                    brandLoyaltyBySegment = company.brand.loyaltyBySegment,
+                    directorArchetype = company.directorArchetype,
+                    directorTraits = company.directorTraits
                 )
             }
 
@@ -571,7 +577,8 @@ class SimulationEngine {
             }
             if (quarter == 4) {
                 for (company in activeAtStart.filter {
-                    !it.isPlayer && it.active && it.lossStreak >= 3 &&
+                    !it.isPlayer && it.active &&
+                        it.lossStreak >= DirectorEconomy.minimumLossQuartersBeforePivot(it.directorTraits) &&
                         it.cash > 20_000_000.0 && it.inventory < it.capacity * 0.35
                 }) {
                     tryPivot(
@@ -628,7 +635,9 @@ class SimulationEngine {
                         brandReputation = company.brand.reputation,
                         brandSatisfaction = company.brand.satisfaction,
                         brandLoyalty = company.brand.loyalty(company.focus),
-                        brandLoyaltyBySegment = company.brand.loyaltyBySegment
+                        brandLoyaltyBySegment = company.brand.loyaltyBySegment,
+                        directorArchetype = company.directorArchetype,
+                        directorTraits = company.directorTraits
                     )
                 }
             }
@@ -684,6 +693,8 @@ class SimulationEngine {
                 val newName = competitorNames.getOrElse(nextCompanyNumber - 1) {
                     "Independent Motors ${nextCompanyNumber}"
                 }
+                val entrantDirector = DirectorEconomy.randomArchetype(random)
+                val entrantTraits = DirectorEconomy.randomizedTraits(entrantDirector, random)
                 companies += createCompany(
                     name = newName,
                     isPlayer = false,
@@ -691,6 +702,8 @@ class SimulationEngine {
                     initialCash = 75_000_000.0 + random.nextDouble(0.0, 35_000_000.0),
                     capacityScale = 0.45,
                     initialBrandAwareness = 0.24,
+                    directorArchetype = entrantDirector,
+                    directorTraits = entrantTraits,
                     researchAccuracy = random.nextDouble(0.30, 0.58)
                 )
                 totalEntrants++
@@ -722,7 +735,9 @@ class SimulationEngine {
                         brandReputation = company.brand.reputation,
                         brandSatisfaction = company.brand.satisfaction,
                         brandLoyalty = company.brand.loyalty(company.focus),
-                        brandLoyaltyBySegment = company.brand.loyaltyBySegment
+                        brandLoyaltyBySegment = company.brand.loyaltyBySegment,
+                        directorArchetype = company.directorArchetype,
+                        directorTraits = company.directorTraits
                     )
                 }
 
@@ -756,7 +771,10 @@ class SimulationEngine {
                 marketEvent = eventSnapshot,
                 marketSizeIndex = marketSizeIndex,
                 totalPotentialBuyers = totalPotentialBuyers,
-                totalPurchaseBudget = totalPurchaseBudget
+                totalPurchaseBudget = totalPurchaseBudget,
+                economicCycleIndex = purchasingPower,
+                inputCostIndex = inputCostIndex,
+                segmentTrendCycleIndex = MarketRegime.cycleIndex(structuralPreferencePhase)
             )
 
             if (activeEvent != null) {
@@ -791,7 +809,9 @@ class SimulationEngine {
                 brandReputation = company.brand.reputation,
                 brandSatisfaction = company.brand.satisfaction,
                 brandLoyalty = company.brand.loyalty(company.focus),
-                brandLoyaltyBySegment = company.brand.loyaltyBySegment
+                brandLoyaltyBySegment = company.brand.loyaltyBySegment,
+                directorArchetype = company.directorArchetype,
+                directorTraits = company.directorTraits
             )
         }.sortedWith(
             compareByDescending<CompanyFinalState> { it.isActive }
@@ -815,7 +835,10 @@ class SimulationEngine {
      */
     private fun updateProductLifecycle(company: CompanyState): Double {
         company.modelAgeQuarters = (company.modelAgeQuarters + 1).coerceAtMost(240)
-        val developmentCostMultiplier = company.focus.productDevelopmentCostMultiplier
+        val traits = company.directorTraits
+        val developmentCostMultiplier = company.focus.productDevelopmentCostMultiplier *
+            DirectorEconomy.refreshCostMultiplier(traits)
+        val reserveMultiplier = DirectorEconomy.refreshReserveMultiplier(traits)
         val fullGenerationCost =
             (8_000_000.0 + company.capacity * 1_650.0) * developmentCostMultiplier
         val faceliftCost =
@@ -823,21 +846,24 @@ class SimulationEngine {
 
         return when {
             company.modelAgeQuarters >= 24 &&
-                company.cash >= fullGenerationCost * 1.35 -> {
+                company.cash >= fullGenerationCost * reserveMultiplier -> {
                 company.modelAgeQuarters = 0
                 company.modelRefreshCount++
-                company.quality = (company.quality + 0.045).coerceAtMost(0.99)
+                company.quality = (
+                    company.quality + DirectorEconomy.generationQualityGain(traits)
+                ).coerceAtMost(0.99)
                 fullGenerationCost
             }
             (company.modelAgeQuarters == 16 || company.modelAgeQuarters >= 32) &&
-                company.cash >= faceliftCost * 1.35 -> {
-                // A facelift is an intermediate step, not a way to avoid a new
-                // generation forever. Wealthy firms reach the full refresh at 24
-                // quarters; firms unable to fund it can facelift every 8 years.
+                company.cash >= faceliftCost * reserveMultiplier -> {
+                // Cash discipline protects liquidity; higher risk tolerance accepts
+                // a smaller reserve to keep the product competitive.
                 company.modelAgeQuarters =
                     if (company.modelAgeQuarters == 16) 20 else 24
                 company.modelRefreshCount++
-                company.quality = (company.quality + 0.018).coerceAtMost(0.99)
+                company.quality = (
+                    company.quality + DirectorEconomy.faceliftQualityGain(traits)
+                ).coerceAtMost(0.99)
                 faceliftCost
             }
             else -> 0.0
@@ -957,8 +983,12 @@ class SimulationEngine {
         val targetOpportunity = demandBySegment.getValue(target).toDouble() /
             supplierCountBySegment.getValue(target).coerceAtLeast(1)
 
-        if (target != company.focus && targetOpportunity > currentOpportunity * 1.35 &&
-            random.nextDouble() < 0.65
+        val traits = company.directorTraits
+        val opportunityThreshold = DirectorEconomy.pivotOpportunityThreshold(traits)
+        val pivotProbability = DirectorEconomy.pivotProbability(traits)
+        if (target != company.focus &&
+            targetOpportunity > currentOpportunity * opportunityThreshold &&
+            random.nextDouble() < pivotProbability
         ) {
             val newStrategy = StrategyProfile.values().firstOrNull { it.focus == target }
                 ?: StrategyProfile.NICHE
