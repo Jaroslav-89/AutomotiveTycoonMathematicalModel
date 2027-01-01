@@ -438,8 +438,11 @@ class SimulationEngine {
                 company.cumulativeUnitsSold += unitsSold.toLong()
                 if (operatingProfit < 0.0) company.lossStreak++ else company.lossStreak = 0
 
+                val experienceGain = 0.25 *
+                    (unitsSold.toDouble() / (company.capacity * 0.65).coerceAtLeast(1))
+                        .coerceIn(0.0, 1.0)
                 company.specializationExperienceYears[company.focus] =
-                    (experienceYears + 0.25).coerceAtMost(40.0)
+                    (experienceYears + experienceGain).coerceAtMost(40.0)
 
                 val sellThrough = if (actualProduction == 0) 0.0
                     else unitsSold.toDouble() / actualProduction
@@ -746,9 +749,13 @@ class SimulationEngine {
                 company.quality = (company.quality + 0.045).coerceAtMost(0.99)
                 fullGenerationCost
             }
-            company.modelAgeQuarters >= 16 &&
+            (company.modelAgeQuarters == 16 || company.modelAgeQuarters >= 32) &&
                 company.cash >= faceliftCost * 1.35 -> {
-                company.modelAgeQuarters = 12
+                // A facelift is an intermediate step, not a way to avoid a new
+                // generation forever. Wealthy firms reach the full refresh at 24
+                // quarters; firms unable to fund it can facelift every 8 years.
+                company.modelAgeQuarters =
+                    if (company.modelAgeQuarters == 16) 20 else 24
                 company.modelRefreshCount++
                 company.quality = (company.quality + 0.018).coerceAtMost(0.99)
                 faceliftCost
