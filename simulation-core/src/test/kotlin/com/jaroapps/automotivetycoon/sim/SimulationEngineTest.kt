@@ -129,6 +129,60 @@ class SimulationEngineTest {
     }
 
     @Test
+    fun `paid research improves forecast accuracy against realized demand`() {
+        val base = SimulationConfig(
+            years = 1,
+            startingCompanies = 10,
+            demandVolatility = 0.35,
+            annualEntryProbability = 0.0,
+            blackSwanProbabilityPerYear = 0.0,
+            randomSeed = 551L
+        )
+        val noResearch = SimulationEngine().run(
+            base.copy(playerResearchLevel = MarketResearchLevel.NONE)
+        )
+        val premiumResearch = SimulationEngine().run(
+            base.copy(playerResearchLevel = MarketResearchLevel.PREMIUM)
+        )
+
+        fun playerForecastMae(result: SimulationResult): Double {
+            return result.history.mapNotNull { snapshot ->
+                snapshot.companies.firstOrNull { it.isPlayer }?.let { company ->
+                    kotlin.math.abs(company.forecastDemand - company.actualDemand).toDouble()
+                }
+            }.average()
+        }
+
+        assertTrue(
+            playerForecastMae(premiumResearch) < playerForecastMae(noResearch),
+            "Premium research should reduce forecast error for the same market seed."
+        )
+    }
+
+    @Test
+    fun `under-capitalized player can go bankrupt in a persistently tiny market`() {
+        val result = SimulationEngine().run(
+            SimulationConfig(
+                years = 5,
+                startingCompanies = 10,
+                maxCompanies = 10,
+                baseQuarterlyDemand = 1_500,
+                demandVolatility = 0.0,
+                annualEntryProbability = 0.0,
+                blackSwanProbabilityPerYear = 0.0,
+                playerResearchLevel = MarketResearchLevel.NONE,
+                startingPlayerCash = 40_000_000.0,
+                randomSeed = 17L
+            )
+        )
+
+        assertTrue(
+            result.playerBankrupt,
+            "A company with low reserves should not survive indefinitely when demand cannot cover fixed costs."
+        )
+    }
+
+    @Test
     fun `invalid configuration is rejected`() {
         val error = runCatching { SimulationConfig(years = 0) }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)
