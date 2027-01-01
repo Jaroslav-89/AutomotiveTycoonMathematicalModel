@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jaroapps.automotivetycoon.sim.SimulationConfig
 import com.jaroapps.automotivetycoon.sim.SimulationEngine
+import com.jaroapps.automotivetycoon.sim.MarketResearchLevel
 import com.jaroapps.automotivetycoon.sim.SimulationResult
 import com.jaroapps.automotivetycoon.sim.StrategyProfile
 import java.util.Locale
@@ -65,9 +66,14 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SimulationLabScreen() {
     var years by remember { mutableFloatStateOf(30f) }
-    var companyCount by remember { mutableFloatStateOf(6f) }
-    var volatility by remember { mutableFloatStateOf(0.15f) }
+    var companyCount by remember { mutableFloatStateOf(10f) }
+    var marketSizeThousands by remember { mutableFloatStateOf(100f) }
+    var volatility by remember { mutableFloatStateOf(0.25f) }
     var entryProbability by remember { mutableFloatStateOf(0.30f) }
+    var blackSwanProbability by remember { mutableFloatStateOf(0.30f) }
+    var researchLevel by remember { mutableStateOf(MarketResearchLevel.ADVANCED) }
+    var researchMenuExpanded by remember { mutableStateOf(false) }
+    var playerCapital by remember { mutableFloatStateOf(250f) }
     var seedText by remember { mutableStateOf("42") }
     var strategy by remember { mutableStateOf(StrategyProfile.MASS_MARKET) }
     var strategyMenuExpanded by remember { mutableStateOf(false) }
@@ -119,9 +125,25 @@ private fun SimulationLabScreen() {
                         title = "Стартовые компании",
                         valueLabel = companyCount.toInt().toString(),
                         value = companyCount,
-                        range = 2f..15f,
-                        steps = 12,
+                        range = 6f..20f,
+                        steps = 13,
                         onValueChange = { companyCount = it }
+                    )
+                    ParameterSlider(
+                        title = "Размер рынка за квартал",
+                        valueLabel = "${marketSizeThousands.toInt()} тыс. покупателей",
+                        value = marketSizeThousands,
+                        range = 10f..300f,
+                        steps = 28,
+                        onValueChange = { marketSizeThousands = it }
+                    )
+                    ParameterSlider(
+                        title = "Стартовый капитал игрока",
+                        valueLabel = "${playerCapital.toInt()} млн",
+                        value = playerCapital,
+                        range = 50f..500f,
+                        steps = 44,
+                        onValueChange = { playerCapital = it }
                     )
                     ParameterSlider(
                         title = "Волатильность спроса",
@@ -139,6 +161,37 @@ private fun SimulationLabScreen() {
                         steps = 9,
                         onValueChange = { entryProbability = it }
                     )
+                    ParameterSlider(
+                        title = "Вероятность крупного события за год",
+                        valueLabel = "${(blackSwanProbability * 100).toInt()}%",
+                        value = blackSwanProbability,
+                        range = 0f..0.8f,
+                        steps = 7,
+                        onValueChange = { blackSwanProbability = it }
+                    )
+
+                    Box {
+                        OutlinedButton(
+                            onClick = { researchMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Исследование рынка: ${researchLevel.title}")
+                        }
+                        DropdownMenu(
+                            expanded = researchMenuExpanded,
+                            onDismissRequest = { researchMenuExpanded = false }
+                        ) {
+                            MarketResearchLevel.values().forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text("${option.title} · точность ${(option.forecastAccuracy * 100).toInt()}%") },
+                                    onClick = {
+                                        researchLevel = option
+                                        researchMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
 
                     Box {
                         OutlinedButton(
@@ -184,7 +237,11 @@ private fun SimulationLabScreen() {
                                         demandVolatility = volatility.toDouble(),
                                         annualEntryProbability = entryProbability.toDouble(),
                                         randomSeed = seed,
-                                        playerStrategy = strategy
+                                        playerStrategy = strategy,
+                                        playerResearchLevel = researchLevel,
+                                        blackSwanProbabilityPerYear = blackSwanProbability.toDouble(),
+                                        startingPlayerCash = playerCapital.toDouble() * 1_000_000.0,
+                                        baseQuarterlyDemand = marketSizeThousands.toInt() * 1_000
                                     )
                                 )
                             }.onFailure { error = it.message ?: "Не удалось выполнить симуляцию" }.getOrNull()
@@ -242,6 +299,13 @@ private fun ResultsSection(result: SimulationResult) {
     val player = result.playerFinal
     val lastQuarter = result.history.lastOrNull()
     val activeCount = lastQuarter?.activeCompanyCount ?: 0
+    val playerForecastError = result.history.mapNotNull { snapshot ->
+        snapshot.companies.firstOrNull { it.isPlayer }?.let { company ->
+            company.actualDemand.takeIf { it > 0 }?.let {
+                kotlin.math.abs(company.forecastDemand - company.actualDemand).toDouble() / it
+            }
+        }
+    }.average().takeIf { it.isFinite() } ?: 0.0
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Результаты", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -253,6 +317,10 @@ private fun ResultsSection(result: SimulationResult) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricCard("Деньги игрока", formatMoney(player?.cash ?: 0.0), Modifier.weight(1f))
             MetricCard("Продано", formatUnits(player?.cumulativeUnitsSold ?: 0L), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricCard("Ошибка прогноза", "${(playerForecastError * 100).toInt()}%", Modifier.weight(1f))
+            MetricCard("Запасы отрасли", formatUnits(lastQuarter?.industryInventory ?: 0L), Modifier.weight(1f))
         }
 
         Card {
@@ -266,6 +334,32 @@ private fun ResultsSection(result: SimulationResult) {
                 )
             }
         }
+
+        Card {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Денежные средства: игрок и отрасль", fontWeight = FontWeight.SemiBold)
+                FinanceChart(result)
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(9.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(50)))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Компания игрока", fontSize = 11.sp)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(9.dp).background(MaterialTheme.colorScheme.tertiary, RoundedCornerShape(50)))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Все активные компании", fontSize = 11.sp)
+                    }
+                }
+                Text(
+                    "Баланс денежных средств, млн $ · это не оценка активов и не чистая прибыль.",
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        MarketEventsSection(result)
 
         Card {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -339,6 +433,86 @@ private fun CompanyCountChart(result: SimulationResult) {
         }
         drawPath(path, color = chartColor, style = Stroke(width = 3.dp.toPx()))
         points.forEach { point -> drawCircle(chartColor, radius = 3.dp.toPx(), center = point) }
+    }
+}
+
+@Composable
+private fun FinanceChart(result: SimulationResult) {
+    val playerValues = result.history.map { (it.playerCash / 1_000_000.0).toFloat() }
+    val industryValues = result.history.map { (it.industryCash / 1_000_000.0).toFloat() }
+    val chartColor = MaterialTheme.colorScheme.primary
+    val industryColor = MaterialTheme.colorScheme.tertiary
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(190.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+            .padding(8.dp)
+    ) {
+        if (playerValues.size < 2) return@Canvas
+        val allValues = playerValues + industryValues
+        val minimum = (allValues.minOrNull() ?: 0f).let { if (it > 0f) 0f else it }
+        val maximum = (allValues.maxOrNull() ?: 1f).coerceAtLeast(minimum + 1f)
+        fun makePath(values: List<Float>): Path {
+            val points = values.mapIndexed { index, value ->
+                val x = size.width * index / (values.size - 1).toFloat()
+                val y = size.height - ((value - minimum) / (maximum - minimum)) * size.height
+                Offset(x, y)
+            }
+            return Path().apply {
+                moveTo(points.first().x, points.first().y)
+                points.drop(1).forEach { lineTo(it.x, it.y) }
+            }
+        }
+        drawPath(makePath(industryValues), color = industryColor, style = Stroke(width = 3.dp.toPx()))
+        drawPath(makePath(playerValues), color = chartColor, style = Stroke(width = 3.dp.toPx()))
+    }
+}
+
+@Composable
+private fun MarketEventsSection(result: SimulationResult) {
+    val eventEntries = result.history.mapIndexedNotNull { index, snapshot ->
+        val event = snapshot.marketEvent ?: return@mapIndexedNotNull null
+        val previousType = result.history.getOrNull(index - 1)?.marketEvent?.type
+        event.takeIf { previousType != it.type }
+    }.takeLast(6)
+
+    Card {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Крупные рыночные события", fontWeight = FontWeight.SemiBold)
+            Text(
+                "За симуляцию: ${result.totalMarketEvents}",
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (eventEntries.isEmpty()) {
+                Text("За этот период крупных событий не произошло.")
+            } else {
+                eventEntries.forEach { event ->
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            event.type.title,
+                            fontWeight = FontWeight.Medium,
+                            color = if (event.type.isPositive) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.error
+                        )
+                        Text(
+                            event.type.description,
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            "Сила: ${(event.severity * 100).toInt()}% · осталось кварталов: ${event.remainingQuarters}",
+                            fontSize = 11.sp
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

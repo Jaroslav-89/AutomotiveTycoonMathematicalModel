@@ -20,23 +20,79 @@ enum class StrategyProfile(
     val capacityMultiplier: Double,
     val productionCostRatio: Double
 ) {
-    MASS_MARKET("Mass market", MarketSegment.ECONOMY, 0.88, 0.62, 1.35, 0.82),
-    FAMILY("Family", MarketSegment.FAMILY, 0.98, 0.76, 1.00, 0.80),
-    SUV("SUV specialist", MarketSegment.SUV, 1.02, 0.72, 0.95, 0.81),
-    SPORT("Sports", MarketSegment.SPORT, 1.22, 0.88, 0.55, 0.74),
-    PREMIUM("Premium", MarketSegment.PREMIUM, 1.28, 0.92, 0.58, 0.72),
-    NICHE("Niche specialist", MarketSegment.SPORT, 1.38, 0.95, 0.30, 0.70)
+    MASS_MARKET("Mass market", MarketSegment.ECONOMY, 0.88, 0.62, 1.35, 0.93),
+    FAMILY("Family", MarketSegment.FAMILY, 0.98, 0.76, 1.00, 0.92),
+    SUV("SUV specialist", MarketSegment.SUV, 1.02, 0.72, 0.95, 0.93),
+    SPORT("Sports", MarketSegment.SPORT, 1.22, 0.88, 0.55, 0.90),
+    PREMIUM("Premium", MarketSegment.PREMIUM, 1.28, 0.92, 0.58, 0.90),
+    NICHE("Niche specialist", MarketSegment.SPORT, 1.38, 0.95, 0.30, 0.91)
+}
+
+/**
+ * Market research changes the uncertainty of a forecast, not the actual market.
+ * More expensive research narrows the forecast error band, but cannot predict a
+ * newly occurring market shock with certainty.
+ */
+enum class MarketResearchLevel(
+    val title: String,
+    val forecastAccuracy: Double,
+    val quarterlyCost: Double
+) {
+    NONE("No research", 0.20, 0.0),
+    BASIC("Basic", 0.45, 250_000.0),
+    ADVANCED("Advanced", 0.72, 750_000.0),
+    PREMIUM("Premium", 0.90, 1_800_000.0)
+}
+
+enum class MarketEventType(
+    val title: String,
+    val description: String,
+    val isPositive: Boolean
+) {
+    RECESSION(
+        "Economic recession",
+        "Households reduce purchases, especially in expensive segments.",
+        false
+    ),
+    FUEL_PRICE_SHOCK(
+        "Fuel price shock",
+        "Buyers shift toward economical cars and away from large, powerful vehicles.",
+        false
+    ),
+    SUPPLY_CHAIN_CRISIS(
+        "Supply-chain crisis",
+        "Component shortages reduce production capacity across the industry.",
+        false
+    ),
+    EXPORT_BOOM(
+        "New export opportunities",
+        "New markets temporarily increase the total addressable customer base.",
+        true
+    ),
+    CONSUMER_BOOM(
+        "Consumer confidence boom",
+        "Household confidence and purchasing power rise.",
+        true
+    ),
+    SPORTS_TREND(
+        "Sports-car fashion trend",
+        "A cultural trend temporarily increases demand for sports cars.",
+        true
+    )
 }
 
 data class SimulationConfig(
     val years: Int = 30,
-    val startingCompanies: Int = 6,
-    val demandVolatility: Double = 0.15,
+    val startingCompanies: Int = 10,
+    val demandVolatility: Double = 0.25,
     val annualEntryProbability: Double = 0.30,
     val randomSeed: Long = 42L,
     val playerStrategy: StrategyProfile = StrategyProfile.MASS_MARKET,
+    val playerResearchLevel: MarketResearchLevel = MarketResearchLevel.ADVANCED,
     val baseQuarterlyDemand: Int = 100_000,
-    val maxCompanies: Int = 24
+    val maxCompanies: Int = 50,
+    val blackSwanProbabilityPerYear: Double = 0.30,
+    val startingPlayerCash: Double = 250_000_000.0
 ) {
     init {
         require(years in 1..200) { "years must be between 1 and 200" }
@@ -45,6 +101,12 @@ data class SimulationConfig(
         require(annualEntryProbability in 0.0..1.0) { "annualEntryProbability must be between 0.0 and 1.0" }
         require(baseQuarterlyDemand > 0) { "baseQuarterlyDemand must be positive" }
         require(maxCompanies >= startingCompanies) { "maxCompanies must be >= startingCompanies" }
+        require(blackSwanProbabilityPerYear in 0.0..1.0) {
+            "blackSwanProbabilityPerYear must be between 0.0 and 1.0"
+        }
+        require(startingPlayerCash > 0.0 && startingPlayerCash.isFinite()) {
+            "startingPlayerCash must be positive and finite"
+        }
     }
 }
 
@@ -52,7 +114,8 @@ data class SegmentQuarterResult(
     val segment: MarketSegment,
     val demand: Int,
     val unitsSold: Int,
-    val unmetDemand: Int
+    val unmetDemand: Int,
+    val preferenceWeight: Double
 )
 
 data class CompanyQuarterResult(
@@ -65,9 +128,21 @@ data class CompanyQuarterResult(
     val operatingProfit: Double,
     val unitsProduced: Int,
     val unitsSold: Int,
+    val inventory: Int,
+    val forecastDemand: Int,
+    val actualDemand: Int,
+    val researchExpense: Double,
     val marketShare: Double,
     val brandStrength: Double,
     val isActive: Boolean
+)
+
+data class MarketEventSnapshot(
+    val type: MarketEventType,
+    val severity: Double,
+    val remainingQuarters: Int,
+    val demandMultiplier: Double,
+    val supplyMultiplier: Double
 )
 
 data class QuarterSnapshot(
@@ -78,7 +153,12 @@ data class QuarterSnapshot(
     val companies: List<CompanyQuarterResult>,
     val activeCompanyCount: Int,
     val totalEntrants: Int,
-    val totalBankruptcies: Int
+    val totalBankruptcies: Int,
+    val purchasingPowerIndex: Double,
+    val playerCash: Double,
+    val industryCash: Double,
+    val industryInventory: Long,
+    val marketEvent: MarketEventSnapshot?
 )
 
 data class CompanyFinalState(
@@ -89,6 +169,7 @@ data class CompanyFinalState(
     val cash: Double,
     val cumulativeRevenue: Double,
     val cumulativeUnitsSold: Long,
+    val remainingInventory: Int,
     val latestMarketShare: Double,
     val brandStrength: Double,
     val isActive: Boolean
@@ -99,8 +180,12 @@ data class SimulationResult(
     val history: List<QuarterSnapshot>,
     val finalCompanies: List<CompanyFinalState>,
     val totalEntrants: Int,
-    val totalBankruptcies: Int
+    val totalBankruptcies: Int,
+    val totalMarketEvents: Int
 ) {
     val playerFinal: CompanyFinalState?
         get() = finalCompanies.firstOrNull { it.isPlayer }
+
+    val playerBankrupt: Boolean
+        get() = playerFinal?.isActive == false
 }

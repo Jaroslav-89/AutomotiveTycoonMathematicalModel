@@ -31,9 +31,13 @@ Scenario config → SimulationEngine → immutable SimulationResult → Android 
 
 Пять сегментов: budget, family, SUV, sport, premium.
 
+Prototype market state includes a macro purchasing-power index, persistent segment preference weights, and an optional time-limited market event. Event families include recession, fuel-price shock, supply-chain crisis, export boom, consumer boom, and sports trend. Forecast accuracy depends on `MarketResearchLevel`; the production plan is based on a noisy estimate rather than the realized demand.
+
 Компания содержит ID, имя, флаг игрока, фокус-сегмент, деньги, бренд, цену, качество, себестоимость, мощность, склад, статус и историю финансов.
 
-Квартальный снимок содержит год/квартал, спрос и неудовлетворённый спрос по сегментам, число активных компаний, новые фирмы/банкротства и показатели каждой компании.
+Квартальный снимок содержит год/квартал, спрос и неудовлетворённый спрос по сегментам, индекс покупательской способности, событие рынка, число активных компаний, новые фирмы/банкротства, денежные остатки игрока и действующей отрасли, складские запасы и показатели каждой компании.
+
+`BatchSimulationRunner` агрегирует по сценариям долю банкротств игрока, медианные денежные остатки, среднее число активных компаний/входов/банкротств/событий и средний объём запасов.
 
 Это временный набор сущностей. Позже отдельно вводятся долг, активы, акции, несколько моделей, бренды и R&D-проекты.
 
@@ -69,3 +73,16 @@ Initial baseline:
 - Activity Compose 1.13.0.
 
 AGP 9 has built-in Kotlin; do not apply `org.jetbrains.kotlin.android` to Android app module. Apply matching Kotlin Compose Compiler plugin. Revisit pinned versions only with compatibility check and successful CI.
+
+
+## Forecast timing and strategy persistence experiments
+
+Quarter processing separates the production decision from realized current-quarter demand. Forecasts use lagged segment-demand observations and recent trend; the engine then updates macro conditions and may introduce a new event before actual buyer allocation. `CompanyQuarterResult` contains both `forecastDemand` and `actualDemand`.
+
+`MarketResearchLevel` changes the forecast error band and imposes a recurring quarterly expense. Batch summaries now include average relative forecast error for active player quarters with positive realized demand (MAPE-style rate).
+
+CLI batch mode accepts an optional final output filename. CI maintains two separate artifacts:
+- `batch-summary-25y.csv`: 25-year matrix across all six strategies, four research levels, three volatility values and five seeds (360 runs).
+- `batch-summary-100y.csv`: 100-year persistence matrix across all six strategies, four research levels, one medium volatility level and three seeds (72 runs).
+
+Both use ten starting companies and market-event probability 0.30 per year. The matrices are research tools; their numeric outputs should not be treated as final balance targets.

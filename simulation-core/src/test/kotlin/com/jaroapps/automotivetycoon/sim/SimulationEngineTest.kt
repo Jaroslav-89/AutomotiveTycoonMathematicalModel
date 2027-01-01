@@ -39,7 +39,14 @@ class SimulationEngineTest {
 
         assertNotNull(result.playerFinal)
         assertTrue(result.history.all { it.totalDemand >= 0 })
-        assertTrue(result.finalCompanies.all { it.cash.isFinite() && it.cumulativeRevenue.isFinite() })
+        assertTrue(result.history.all {
+            it.purchasingPowerIndex.isFinite() &&
+                it.playerCash.isFinite() &&
+                it.industryCash.isFinite()
+        })
+        assertTrue(result.finalCompanies.all {
+            it.cash.isFinite() && it.cumulativeRevenue.isFinite()
+        })
         assertTrue(result.history.all { snapshot ->
             snapshot.companies.all { company ->
                 company.cash.isFinite() &&
@@ -47,9 +54,132 @@ class SimulationEngineTest {
                     company.operatingProfit.isFinite() &&
                     company.marketShare in 0.0..1.0 &&
                     company.unitsProduced >= 0 &&
-                    company.unitsSold >= 0
+                    company.unitsSold >= 0 &&
+                    company.inventory >= 0
             }
         })
+    }
+
+    @Test
+    fun `quarterly purchasing power and segment preferences change over time`() {
+        val result = SimulationEngine().run(
+            SimulationConfig(
+                years = 20,
+                demandVolatility = 0.45,
+                randomSeed = 981L,
+                blackSwanProbabilityPerYear = 0.0
+            )
+        )
+
+        assertTrue(result.history.map { it.purchasingPowerIndex }.distinct().size > 1)
+        val economyWeights = result.history.map { quarter ->
+            quarter.segments.first { it.segment == MarketSegment.ECONOMY }.preferenceWeight
+        }
+        assertTrue(economyWeights.distinct().size > 1)
+    }
+
+    @Test
+    fun `black swan events are reproducible and affect the market`() {
+        val config = SimulationConfig(
+            years = 8,
+            startingCompanies = 6,
+            blackSwanProbabilityPerYear = 1.0,
+            randomSeed = 2027L
+        )
+        val first = SimulationEngine().run(config)
+        val second = SimulationEngine().run(config)
+
+        assertEquals(first, second)
+        assertTrue(first.totalMarketEvents > 0)
+        assertTrue(first.history.any { it.marketEvent != null })
+    }
+
+    @Test
+    fun `zero black swan probability disables random market events`() {
+        val result = SimulationEngine().run(
+            SimulationConfig(
+                years = 20,
+                blackSwanProbabilityPerYear = 0.0,
+                randomSeed = 91L
+            )
+        )
+
+        assertEquals(0, result.totalMarketEvents)
+        assertTrue(result.history.all { it.marketEvent == null })
+    }
+
+    @Test
+    fun `paid research has a visible recurring cost`() {
+        val base = SimulationConfig(years = 2, randomSeed = 12L)
+        val noResearch = SimulationEngine().run(
+            base.copy(playerResearchLevel = MarketResearchLevel.NONE)
+        )
+        val premiumResearch = SimulationEngine().run(
+            base.copy(playerResearchLevel = MarketResearchLevel.PREMIUM)
+        )
+
+        val noResearchExpense = noResearch.history.first().companies
+            .first { it.isPlayer }.researchExpense
+        val premiumExpense = premiumResearch.history.first().companies
+            .first { it.isPlayer }.researchExpense
+
+        assertEquals(0.0, noResearchExpense)
+        assertEquals(MarketResearchLevel.PREMIUM.quarterlyCost, premiumExpense)
+        assertTrue(premiumExpense > noResearchExpense)
+    }
+
+    @Test
+    fun `paid research improves forecast accuracy against realized demand`() {
+        val base = SimulationConfig(
+            years = 1,
+            startingCompanies = 10,
+            demandVolatility = 0.35,
+            annualEntryProbability = 0.0,
+            blackSwanProbabilityPerYear = 0.0,
+            randomSeed = 551L
+        )
+        val noResearch = SimulationEngine().run(
+            base.copy(playerResearchLevel = MarketResearchLevel.NONE)
+        )
+        val premiumResearch = SimulationEngine().run(
+            base.copy(playerResearchLevel = MarketResearchLevel.PREMIUM)
+        )
+
+        fun playerForecastMae(result: SimulationResult): Double {
+            return result.history.mapNotNull { snapshot ->
+                snapshot.companies.firstOrNull { it.isPlayer }?.let { company ->
+                    kotlin.math.abs(company.forecastDemand - company.actualDemand).toDouble()
+                }
+            }.average()
+        }
+
+        assertTrue(
+            playerForecastMae(premiumResearch) < playerForecastMae(noResearch),
+            "Premium research should reduce forecast error for the same market seed."
+        )
+    }
+
+    @Test
+    fun `under-capitalized player can go bankrupt in a persistently tiny market`() {
+        val result = SimulationEngine().run(
+            SimulationConfig(
+                years = 5,
+                startingCompanies = 10,
+                maxCompanies = 10,
+                baseQuarterlyDemand = 1_500,
+                demandVolatility = 0.0,
+                annualEntryProbability = 0.0,
+                blackSwanProbabilityPerYear = 0.0,
+                playerResearchLevel = MarketResearchLevel.NONE,
+                startingPlayerCash = 40_000_000.0,
+                randomSeed = 17L
+            )
+        )
+
+        assertTrue(
+            result.playerBankrupt,
+            "A company with low reserves should not survive indefinitely when demand cannot cover fixed costs."
+        )
     }
 
     @Test

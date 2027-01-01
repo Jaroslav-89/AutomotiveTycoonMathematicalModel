@@ -37,6 +37,12 @@ jobs:
       - name: Run JVM tests
         run: gradle :simulation-core:test :simulation-runner:test
 
+      - name: Run 25-year market scenario matrix
+        run: gradle :simulation-runner:run --args="batch 25 10 1 5 0.05,0.25,0.45 0.30 batch-summary-25y.csv"
+
+      - name: Run 100-year strategy persistence matrix
+        run: gradle :simulation-runner:run --args="batch 100 10 1001 3 0.25 0.30 batch-summary-100y.csv"
+
       - name: Build Android debug APK
         run: gradle :app:assembleDebug
 
@@ -45,4 +51,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: automotive-tycoon-lab-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            batch-summary-25y.csv
+            batch-summary-100y.csv

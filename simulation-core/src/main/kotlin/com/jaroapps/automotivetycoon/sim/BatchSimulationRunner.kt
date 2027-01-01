@@ -1,0 +1,130 @@
+package com.jaroapps.automotivetycoon.sim
+
+import kotlin.math.max
+
+data class BatchExperimentConfig(
+    val years: Int = 40,
+    val startingCompanies: Int = 10,
+    val firstSeed: Long = 1L,
+    val seedsPerScenario: Int = 5,
+    val volatilityLevels: List<Double> = listOf(0.05, 0.25, 0.45),
+    val researchLevels: List<MarketResearchLevel> = MarketResearchLevel.values().toList(),
+    val strategies: List<StrategyProfile> = StrategyProfile.values().toList(),
+    val annualEntryProbability: Double = 0.30,
+    val blackSwanProbabilityPerYear: Double = 0.30,
+    val maxCompanies: Int = 50
+) {
+    init {
+        require(years in 1..200)
+        require(startingCompanies in 2..20)
+        require(seedsPerScenario in 1..500)
+        require(volatilityLevels.isNotEmpty())
+        require(volatilityLevels.all { it in 0.0..0.5 })
+        require(researchLevels.isNotEmpty())
+        require(strategies.isNotEmpty())
+        require(annualEntryProbability in 0.0..1.0)
+        require(blackSwanProbabilityPerYear in 0.0..1.0)
+        require(maxCompanies >= startingCompanies)
+    }
+
+    val scenarioCount: Int
+        get() = volatilityLevels.size * researchLevels.size * strategies.size
+
+    val totalRuns: Int
+        get() = scenarioCount * seedsPerScenario
+}
+
+data class BatchScenarioSummary(
+    val strategy: StrategyProfile,
+    val researchLevel: MarketResearchLevel,
+    val demandVolatility: Double,
+    val runs: Int,
+    val playerBankruptcies: Int,
+    val playerBankruptcyRate: Double,
+    val medianPlayerCash: Double,
+    val medianIndustryCash: Double,
+    val averageActiveCompanies: Double,
+    val averageEntrants: Double,
+    val averageBankruptcies: Double,
+    val averageMarketEvents: Double,
+    val averageUnsoldInventory: Double,
+    val averagePlayerForecastErrorRate: Double
+)
+
+data class BatchExperimentResult(
+    val config: BatchExperimentConfig,
+    val scenarios: List<BatchScenarioSummary>
+) {
+    val totalRuns: Int
+        get() = scenarios.sumOf { it.runs }
+}
+
+class BatchSimulationRunner(
+    private val engine: SimulationEngine = SimulationEngine()
+) {
+    fun run(config: BatchExperimentConfig): BatchExperimentResult {
+        val summaries = mutableListOf<BatchScenarioSummary>()
+
+        for (strategy in config.strategies) {
+            for (researchLevel in config.researchLevels) {
+                for (volatility in config.volatilityLevels) {
+                    val results = (0 until config.seedsPerScenario).map { seedOffset ->
+                        engine.run(
+                            SimulationConfig(
+                                years = config.years,
+                                startingCompanies = config.startingCompanies,
+                                demandVolatility = volatility,
+                                annualEntryProbability = config.annualEntryProbability,
+                                randomSeed = config.firstSeed + seedOffset,
+                                playerStrategy = strategy,
+                                playerResearchLevel = researchLevel,
+                                maxCompanies = config.maxCompanies,
+                                blackSwanProbabilityPerYear = config.blackSwanProbabilityPerYear
+                            )
+                        )
+                    }
+
+                    val finalSnapshots = results.map { it.history.last() }
+                    val playerBankruptcies = results.count { it.playerBankrupt }
+                    summaries += BatchScenarioSummary(
+                        strategy = strategy,
+                        researchLevel = researchLevel,
+                        demandVolatility = volatility,
+                        runs = results.size,
+                        playerBankruptcies = playerBankruptcies,
+                        playerBankruptcyRate = playerBankruptcies.toDouble() / results.size,
+                        medianPlayerCash = median(results.map { it.playerFinal?.cash ?: 0.0 }),
+                        medianIndustryCash = median(finalSnapshots.map { it.industryCash }),
+                        averageActiveCompanies = finalSnapshots.map { it.activeCompanyCount.toDouble() }.average(),
+                        averageEntrants = results.map { it.totalEntrants.toDouble() }.average(),
+                        averageBankruptcies = results.map { it.totalBankruptcies.toDouble() }.average(),
+                        averageMarketEvents = results.map { it.totalMarketEvents.toDouble() }.average(),
+                        averageUnsoldInventory = finalSnapshots.map { it.industryInventory.toDouble() }.average(),
+                        averagePlayerForecastErrorRate = results.map { result ->
+                            val errors = result.history.flatMap { it.companies }
+                                .filter { it.isPlayer && it.isActive && it.actualDemand > 0 }
+                                .map { company ->
+                                    kotlin.math.abs(company.forecastDemand - company.actualDemand).toDouble() /
+                                        company.actualDemand
+                                }
+                            errors.average().takeIf { it.isFinite() } ?: 1.0
+                        }.average()
+                    )
+                }
+            }
+        }
+
+        return BatchExperimentResult(config, summaries)
+    }
+
+    private fun median(values: List<Double>): Double {
+        if (values.isEmpty()) return 0.0
+        val sorted = values.sorted()
+        val middle = sorted.size / 2
+        return if (sorted.size % 2 == 0) {
+            (sorted[middle - 1] + sorted[middle]) / 2.0
+        } else {
+            sorted[middle]
+        }
+    }
+}

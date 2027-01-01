@@ -24,6 +24,8 @@ Tiny documentation-only corrections may be committed directly to `dev`. Never fo
 - `./gradlew :simulation-core:test`
 - `./gradlew :simulation-runner:test`
 - `./gradlew :app:assembleDebug`
+- `./gradlew :simulation-runner:run --args="batch 25 10 1 5 0.05,0.25,0.45 0.30 batch-summary-25y.csv"`
+- `./gradlew :simulation-runner:run --args="batch 100 10 1001 3 0.25 0.30 batch-summary-100y.csv"`
 
 Add/update tests for every economic rule change. Formula changes must include the expected effect and the experiment used to verify it.
 
@@ -40,8 +42,10 @@ Do not silently turn provisional numbers into final rules.
 ## Simulation experiment rules
 
 - Every experiment records config and random seed.
+- The batch runner crosses player strategies, research levels, volatility levels and a fixed seed range.
 - Use identical seed sets when comparing engine versions.
 - Use multiple seeds for balance conclusions.
+- Review the batch CI artifact `batch-summary-25y.csv` and `batch-summary-100y.csv`; do not infer balance from a single seed.
 - Test short/long, low/high volatility, low/high company entry.
 - Preserve CSV/report outputs when they explain a change.
 - One run is not evidence of balance.
@@ -49,3 +53,8 @@ Do not silently turn provisional numbers into final rules.
 ## Code quality
 
 Keep simulation-core independent from Android. Prefer immutable public results and isolated internal state. Avoid hidden randomness/global state. Name units explicitly (dollars, units/quarter, share 0..1). Avoid dependencies when Kotlin standard library is enough.
+
+
+## Standard simulation matrices
+
+The current CI checks a 25-year matrix (360 runs) and a 100-year persistence matrix (72 runs). Keep the CSV outputs separate and compare the same strategies/research levels. Before calling the economy balanced, inspect whether the relative forecast error decreases with paid research and whether strategic rankings change or converge over the longer horizon.
