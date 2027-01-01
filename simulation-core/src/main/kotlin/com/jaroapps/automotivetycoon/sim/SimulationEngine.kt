@@ -1,7 +1,9 @@
 package com.jaroapps.automotivetycoon.sim
 
+import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.random.Random
 
 /**
@@ -32,6 +34,10 @@ class SimulationEngine {
         var brandStrength: Double,
         var forecastAccuracy: Double,
         var inventory: Int = 0,
+        var modelAgeQuarters: Int = 0,
+        var modelRefreshCount: Int = 0,
+        val specializationExperienceYears: MutableMap<MarketSegment, Double> =
+            MarketSegment.values().associateWith { 0.0 }.toMutableMap(),
         var lossStreak: Int = 0,
         var active: Boolean = true,
         var cumulativeRevenue: Double = 0.0,
@@ -49,7 +55,8 @@ class SimulationEngine {
         val company: CompanyState,
         val expectedDemand: Double,
         val forecastDemand: Double,
-        val plannedProduction: Int
+        val plannedProduction: Int,
+        val modelRefreshExpense: Double
     )
 
     private val competitorNames = listOf(
@@ -63,7 +70,11 @@ class SimulationEngine {
     fun run(config: SimulationConfig): SimulationResult {
         val random = Random(config.randomSeed)
         var nextCompanyNumber = 0
+        // Buyer volume and spendable money are independent state variables.
         var purchasingPower = 1.0
+        var marketSizeIndex = 1.0
+        var marketCyclePhase = random.nextDouble(0.0, 2.0 * PI)
+        val marketCyclePeriodQuarters = random.nextInt(24, 41).toDouble()
         var totalEntrants = 0
         var totalBankruptcies = 0
         var totalMarketEvents = 0
@@ -71,6 +82,9 @@ class SimulationEngine {
 
         val preferenceWeights = MarketSegment.values()
             .associateWith { it.initialDemandWeight }
+            .toMutableMap()
+        val segmentBudgetIndices = MarketSegment.values()
+            .associateWith { 1.0 }
             .toMutableMap()
 
         // Forecasts use observed demand from prior quarters, never the current
@@ -155,6 +169,13 @@ class SimulationEngine {
             val quarter = turnIndex % 4 + 1
             val activeAtStart = companies.filter { it.active }
 
+            // Product age advances before this quarter's offer attractiveness is
+            // calculated. A refresh is funded only when the firm can protect a
+            // reasonable cash reserve.
+            val modelRefreshExpenses = activeAtStart.associate { company ->
+                company.id to updateProductLifecycle(company)
+            }
+
             // 1) Observe the previous inventory and update prices.
             // High stock forces more aggressive discounts; low stock permits
             // modest price recovery, but prices remain bounded around positioning.
@@ -226,17 +247,29 @@ class SimulationEngine {
                     company = company,
                     expectedDemand = expectedDemand,
                     forecastDemand = forecastDemand,
-                    plannedProduction = plannedProduction
+                    plannedProduction = plannedProduction,
+                    modelRefreshExpense = modelRefreshExpenses[company.id] ?: 0.0
                 )
             }
 
             // 4) The market now changes. These movements are not known when
             // production is planned, so a forecast can become wrong this quarter.
             val macroNoise = random.nextDouble(-1.0, 1.0) *
-                (0.008 + config.demandVolatility * 0.090)
+                (0.003 + config.demandVolatility * 0.035)
             purchasingPower = (
                 purchasingPower + (1.0 - purchasingPower) * 0.018 + macroNoise
-            ).coerceIn(0.45, 1.55)
+            ).coerceIn(0.55, 1.55)
+
+            // The potential buyer pool moves in multi-year waves. Mean reversion
+            // and noise prevent a perfectly predictable sine wave.
+            marketCyclePhase = (marketCyclePhase + 2.0 * PI / marketCyclePeriodQuarters) %
+                (2.0 * PI)
+            val buyerCycleTarget = 1.0 + sin(marketCyclePhase) * 0.12
+            val buyerPoolNoise = random.nextDouble(-1.0, 1.0) *
+                (0.002 + config.demandVolatility * 0.018)
+            marketSizeIndex = (
+                marketSizeIndex + (buyerCycleTarget - marketSizeIndex) * 0.18 + buyerPoolNoise
+            ).coerceIn(0.68, 1.32)
 
             // A new event starts after production planning: it is a genuine
             // surprise for this quarter. Existing events continue to affect the
@@ -249,6 +282,30 @@ class SimulationEngine {
             }
 
             val event = activeEvent
+
+            // Disposable budgets evolve separately by segment. Macro purchasing
+            // power affects every budget; local movement and events affect segments
+            // differently, so the richest segment is not the only source of cash.
+            for (segment in MarketSegment.values()) {
+                val eventBudgetChange = when (event?.type) {
+                    MarketEventType.RECESSION -> -0.006 * event.severity
+                    MarketEventType.CONSUMER_BOOM -> 0.005 * event.severity
+                    MarketEventType.EXPORT_BOOM -> 0.0015 * event.severity
+                    MarketEventType.FUEL_PRICE_SHOCK -> when (segment) {
+                        MarketSegment.ECONOMY -> 0.001
+                        MarketSegment.SUV, MarketSegment.SPORT -> -0.004 * event.severity
+                        else -> -0.001 * event.severity
+                    }
+                    else -> 0.0
+                }
+                val budgetNoise = random.nextDouble(-1.0, 1.0) *
+                    (0.002 + config.demandVolatility * 0.018)
+                val previousIndex = segmentBudgetIndices.getValue(segment)
+                segmentBudgetIndices[segment] = (
+                    previousIndex + (1.0 - previousIndex) * 0.025 +
+                        budgetNoise + eventBudgetChange
+                ).coerceIn(0.70, 1.40)
+            }
 
             // Segment preferences are persistent but not fixed. Mean reversion
             // prevents random noise from permanently driving a segment to zero.
@@ -268,15 +325,46 @@ class SimulationEngine {
                     eventPreferenceMultipliers.getValue(segment)
             }
             val adjustedWeightTotal = adjustedWeights.values.sum().coerceAtLeast(0.0001)
-            val totalDemand = (
-                config.baseQuarterlyDemand * purchasingPower *
-                    eventDemandMultiplier(event)
-                ).toInt().coerceAtLeast(0)
 
+            // Allocate potential buyers by segment preference before considering
+            // whether current products fit their budgets.
+            val potentialBuyerPool = (
+                config.baseQuarterlyDemand * marketSizeIndex * eventDemandMultiplier(event)
+            ).toInt().coerceAtLeast(0)
+            val potentialBuyersBySegment = MarketSegment.values().associateWith { segment ->
+                (
+                    potentialBuyerPool * adjustedWeights.getValue(segment) / adjustedWeightTotal
+                ).toInt().coerceAtLeast(0)
+            }
+            val averageBuyerBudgetBySegment = MarketSegment.values().associateWith { segment ->
+                segment.referencePrice * purchasingPower * segmentBudgetIndices.getValue(segment)
+            }
+            val affordabilityBySegment = MarketSegment.values().associateWith { segment ->
+                val suppliers = activeAtStart.filter { it.focus == segment }
+                val totalCapacity = suppliers.sumOf { it.capacity.toDouble() }
+                val averageOfferPrice = if (totalCapacity <= 0.0) 0.0 else {
+                    suppliers.sumOf { it.price * it.capacity } / totalCapacity
+                }
+                MarketEconomy.affordabilityMultiplier(
+                    segment = segment,
+                    averageOfferPrice = averageOfferPrice,
+                    averageBuyerBudget = averageBuyerBudgetBySegment.getValue(segment)
+                )
+            }
+            // Only buyers who can afford the current segment price level enter
+            // realized demand. Potential buyer counts and budgets remain visible
+            // when offers are overpriced or no manufacturer is present.
             val demandBySegment = MarketSegment.values().associateWith { segment ->
                 (
-                    totalDemand * adjustedWeights.getValue(segment) / adjustedWeightTotal
-                    ).toInt().coerceAtLeast(0)
+                    potentialBuyersBySegment.getValue(segment) *
+                        affordabilityBySegment.getValue(segment)
+                ).toInt().coerceAtLeast(0)
+            }
+            val totalDemand = demandBySegment.values.sum()
+            val totalPotentialBuyers = potentialBuyersBySegment.values.sum()
+            val totalPurchaseBudget = MarketSegment.values().sumOf { segment ->
+                potentialBuyersBySegment.getValue(segment).toDouble() *
+                    averageBuyerBudgetBySegment.getValue(segment)
             }
 
             // Recompute buyer allocation using the actual segment demand for this
@@ -309,8 +397,18 @@ class SimulationEngine {
                 company.inventory -= unitsSold
 
                 val revenue = unitsSold * company.price
+                val experienceYears = company.specializationExperienceYears
+                    .getValue(company.focus)
+                val effectiveCostRatio = MarketEconomy.effectiveProductionCostRatio(
+                    company.productionCostRatio,
+                    experienceYears
+                )
+                val modelAttractiveness = MarketEconomy.modelAgeAppealMultiplier(
+                    company.focus,
+                    company.modelAgeQuarters
+                )
                 val productionCashCost =
-                    actualProduction * company.price * company.productionCostRatio
+                    actualProduction * company.price * effectiveCostRatio
                 val fixedCosts = 5_800_000.0 + company.capacity * 165.0
                 val marketingCosts = 750_000.0 + company.brandStrength * 850_000.0
                 val researchExpense = if (company.isPlayer) {
@@ -319,9 +417,9 @@ class SimulationEngine {
                     250_000.0 + company.forecastAccuracy * 950_000.0
                 }
                 val storageCosts = company.inventory * company.price *
-                    company.productionCostRatio * 0.008
+                    effectiveCostRatio * 0.008
                 val obsolescenceCosts = company.inventory * company.price *
-                    company.productionCostRatio * 0.004
+                    effectiveCostRatio * 0.004
                 val eventDisruptionCosts = if (
                     event?.type == MarketEventType.SUPPLY_CHAIN_CRISIS
                 ) {
@@ -332,12 +430,16 @@ class SimulationEngine {
 
                 val operatingProfit = revenue - productionCashCost -
                     fixedCosts - marketingCosts - researchExpense -
-                    storageCosts - obsolescenceCosts - eventDisruptionCosts
+                    storageCosts - obsolescenceCosts - eventDisruptionCosts -
+                    forecast.modelRefreshExpense
 
                 company.cash += operatingProfit
                 company.cumulativeRevenue += revenue
                 company.cumulativeUnitsSold += unitsSold.toLong()
                 if (operatingProfit < 0.0) company.lossStreak++ else company.lossStreak = 0
+
+                company.specializationExperienceYears[company.focus] =
+                    (experienceYears + 0.25).coerceAtMost(40.0)
 
                 val sellThrough = if (actualProduction == 0) 0.0
                     else unitsSold.toDouble() / actualProduction
@@ -364,7 +466,13 @@ class SimulationEngine {
                     researchExpense = researchExpense,
                     marketShare = 0.0,
                     brandStrength = company.brandStrength,
-                    isActive = true
+                    isActive = true,
+                    modelAgeQuarters = company.modelAgeQuarters,
+                    modelRefreshExpense = forecast.modelRefreshExpense,
+                    modelRefreshCount = company.modelRefreshCount,
+                    specializationExperienceYears = company.specializationExperienceYears
+                        .getValue(company.focus),
+                    modelAttractiveness = modelAttractiveness
                 )
             }
 
@@ -442,7 +550,15 @@ class SimulationEngine {
                         researchExpense = 0.0,
                         marketShare = company.latestMarketShare,
                         brandStrength = company.brandStrength,
-                        isActive = company.active
+                        isActive = company.active,
+                        modelAgeQuarters = company.modelAgeQuarters,
+                        modelRefreshCount = company.modelRefreshCount,
+                        specializationExperienceYears = company.specializationExperienceYears
+                            .getValue(company.focus),
+                        modelAttractiveness = MarketEconomy.modelAgeAppealMultiplier(
+                            company.focus,
+                            company.modelAgeQuarters
+                        )
                     )
                 }
             }
@@ -455,7 +571,12 @@ class SimulationEngine {
                     demand = demand,
                     unitsSold = sold,
                     unmetDemand = (demand - sold).coerceAtLeast(0),
-                    preferenceWeight = adjustedWeights.getValue(segment) / adjustedWeightTotal
+                    preferenceWeight = adjustedWeights.getValue(segment) / adjustedWeightTotal,
+                    potentialBuyers = potentialBuyersBySegment.getValue(segment),
+                    averageBuyerBudget = averageBuyerBudgetBySegment.getValue(segment),
+                    totalPurchaseBudget = potentialBuyersBySegment.getValue(segment).toDouble() *
+                        averageBuyerBudgetBySegment.getValue(segment),
+                    affordabilityIndex = affordabilityBySegment.getValue(segment)
                 )
             }
 
@@ -557,7 +678,10 @@ class SimulationEngine {
                 playerCash = playerCash,
                 industryCash = industryCash,
                 industryInventory = industryInventory,
-                marketEvent = eventSnapshot
+                marketEvent = eventSnapshot,
+                marketSizeIndex = marketSizeIndex,
+                totalPotentialBuyers = totalPotentialBuyers,
+                totalPurchaseBudget = totalPurchaseBudget
             )
 
             if (activeEvent != null) {
@@ -583,7 +707,11 @@ class SimulationEngine {
                 remainingInventory = company.inventory,
                 latestMarketShare = company.latestMarketShare,
                 brandStrength = company.brandStrength,
-                isActive = company.active
+                isActive = company.active,
+                modelAgeQuarters = company.modelAgeQuarters,
+                modelRefreshCount = company.modelRefreshCount,
+                specializationExperienceYears = company.specializationExperienceYears
+                    .getValue(company.focus)
             )
         }.sortedWith(
             compareByDescending<CompanyFinalState> { it.isActive }
@@ -600,6 +728,35 @@ class SimulationEngine {
         )
     }
 
+    /**
+     * Advances product age and funds a refresh only when the firm can preserve a
+     * reasonable liquidity reserve. A new generation is expensive but restores
+     * freshness fully; a facelift is the cheaper fallback.
+     */
+    private fun updateProductLifecycle(company: CompanyState): Double {
+        company.modelAgeQuarters = (company.modelAgeQuarters + 1).coerceAtMost(240)
+        val fullGenerationCost = 8_000_000.0 + company.capacity * 1_650.0
+        val faceliftCost = 2_500_000.0 + company.capacity * 425.0
+
+        return when {
+            company.modelAgeQuarters >= 24 &&
+                company.cash >= fullGenerationCost * 1.35 -> {
+                company.modelAgeQuarters = 0
+                company.modelRefreshCount++
+                company.quality = (company.quality + 0.045).coerceAtMost(0.99)
+                fullGenerationCost
+            }
+            company.modelAgeQuarters >= 16 &&
+                company.cash >= faceliftCost * 1.35 -> {
+                company.modelAgeQuarters = 12
+                company.modelRefreshCount++
+                company.quality = (company.quality + 0.018).coerceAtMost(0.99)
+                faceliftCost
+            }
+            else -> 0.0
+        }
+    }
+
     private fun calculateSegmentShares(
         companies: List<CompanyState>
     ): Map<MarketSegment, Map<String, Double>> {
@@ -609,10 +766,19 @@ class SimulationEngine {
                 emptyMap()
             } else {
                 val scores = suppliers.associateWith { company ->
+                    val experienceYears = company.specializationExperienceYears.getValue(segment)
+                    val maturity = MarketEconomy.specializationMaturity(experienceYears)
                     val priceFit = (segment.referencePrice / company.price).coerceIn(0.42, 1.75)
-                    val qualityFit = 0.68 + company.quality * 0.58
+                    val qualityFit = 0.68 +
+                        MarketEconomy.effectiveQuality(company.quality, experienceYears) * 0.58
                     val brandFit = 0.80 + company.brandStrength * 0.36
-                    (priceFit * qualityFit * brandFit).coerceAtLeast(0.015)
+                    val ageFit = MarketEconomy.modelAgeAppealMultiplier(
+                        segment,
+                        company.modelAgeQuarters
+                    )
+                    val specialistFit = 1.0 + maturity * 0.12
+                    (priceFit * qualityFit * brandFit * ageFit * specialistFit)
+                        .coerceAtLeast(0.015)
                 }
                 val total = scores.values.sum().coerceAtLeast(0.0001)
                 scores.mapKeys { it.key.id }.mapValues { it.value / total }
@@ -711,6 +877,8 @@ class SimulationEngine {
                 ?: StrategyProfile.NICHE
             company.cash -= 7_500_000.0
             company.focus = newStrategy.focus
+            company.modelAgeQuarters = 0
+            company.modelRefreshCount++
             company.quality = newStrategy.quality
             company.priceMultiplier = newStrategy.priceMultiplier
             company.productionCostRatio = newStrategy.productionCostRatio
