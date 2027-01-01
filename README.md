@@ -32,7 +32,7 @@ These rules are scaffolding for experimentation, not a balanced or final economy
 
 ## Build
 
-Requirements: JDK 17, Android SDK platform 36, and the Gradle wrapper included in this repository.
+Requirements: JDK 17, Android SDK platform 37.0 (Build Tools 36.0.0), and the Gradle wrapper included in this repository.
 
 ~~~bash
 ./gradlew :simulation-core:test

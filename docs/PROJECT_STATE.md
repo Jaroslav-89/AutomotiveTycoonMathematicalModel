@@ -41,6 +41,13 @@
 
 Первоначальная ошибка CI была в установке устаревшего SDK-пакета `tools`; workflow изменён на явные `platform-tools`, `platforms;android-36` и `build-tools;36.0.0`.
 
+## Результаты CI и исправления Android-сборки — 2027-01-01
+
+- На версии ядра до последних UI-исправлений шаг `:simulation-core:test` проходил успешно.
+- Android CI сначала выявил, что Compose BOM 2026.09.00 включает библиотеки, требующие compile SDK 37 (API 37.0), тогда как приложение было настроено на 36. Поэтому `compileSdk` изменён на 37. `targetSdk` оставлен 36, чтобы не включать runtime behavior changes API 37 автоматически.
+- Исправлены ошибки Compose: убран недоступный импорт `weight`, параметры `demandVolatility` и `annualEntryProbability` конвертируются из Float в Double.
+- Workflow устанавливает Android SDK Platform 37.0 и Build Tools 36.0.0. Успешная сборка APK ещё не подтверждена; последняя проверяемая CI попытка #14: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53132108122 (на момент фиксации документирования выполнялась).
+
 ## Следующая работа
 
 1. Проверить CI на `dev`, исправить ошибки Gradle/Compose, если они возникнут.
