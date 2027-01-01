@@ -439,7 +439,7 @@ class SimulationEngine {
                 if (operatingProfit < 0.0) company.lossStreak++ else company.lossStreak = 0
 
                 val experienceGain = 0.25 *
-                    (unitsSold.toDouble() / (company.capacity * 0.65).coerceAtLeast(1))
+                    (unitsSold.toDouble() / (company.capacity * 0.65).coerceAtLeast(1.0))
                         .coerceIn(0.0, 1.0)
                 company.specializationExperienceYears[company.focus] =
                     (experienceYears + experienceGain).coerceAtMost(40.0)
