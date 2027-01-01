@@ -3,13 +3,15 @@ package com.jaroapps.automotivetycoon.sim
 enum class MarketSegment(
     val title: String,
     val initialDemandWeight: Double,
-    val referencePrice: Double
+    val referencePrice: Double,
+    val priceElasticity: Double,
+    val designObsolescenceRate: Double
 ) {
-    ECONOMY("Budget", 0.30, 20_000.0),
-    FAMILY("Family", 0.25, 31_000.0),
-    SUV("SUV", 0.20, 38_000.0),
-    SPORT("Sport", 0.10, 56_000.0),
-    PREMIUM("Premium", 0.15, 72_000.0)
+    ECONOMY("Budget", 0.30, 20_000.0, 1.75, 0.006),
+    FAMILY("Family", 0.25, 31_000.0, 1.45, 0.007),
+    SUV("SUV", 0.20, 38_000.0, 1.20, 0.009),
+    SPORT("Sport", 0.10, 56_000.0, 1.00, 0.014),
+    PREMIUM("Premium", 0.15, 72_000.0, 0.70, 0.015)
 }
 
 enum class StrategyProfile(
@@ -115,7 +117,11 @@ data class SegmentQuarterResult(
     val demand: Int,
     val unitsSold: Int,
     val unmetDemand: Int,
-    val preferenceWeight: Double
+    val preferenceWeight: Double,
+    val potentialBuyers: Int = demand,
+    val averageBuyerBudget: Double = 0.0,
+    val totalPurchaseBudget: Double = 0.0,
+    val affordabilityIndex: Double = 1.0
 )
 
 data class CompanyQuarterResult(
@@ -134,7 +140,12 @@ data class CompanyQuarterResult(
     val researchExpense: Double,
     val marketShare: Double,
     val brandStrength: Double,
-    val isActive: Boolean
+    val isActive: Boolean,
+    val modelAgeQuarters: Int = 0,
+    val modelRefreshExpense: Double = 0.0,
+    val modelRefreshCount: Int = 0,
+    val specializationExperienceYears: Double = 0.0,
+    val modelAttractiveness: Double = 1.0
 )
 
 data class MarketEventSnapshot(
@@ -158,7 +169,10 @@ data class QuarterSnapshot(
     val playerCash: Double,
     val industryCash: Double,
     val industryInventory: Long,
-    val marketEvent: MarketEventSnapshot?
+    val marketEvent: MarketEventSnapshot?,
+    val marketSizeIndex: Double = 1.0,
+    val totalPotentialBuyers: Int = totalDemand,
+    val totalPurchaseBudget: Double = 0.0
 )
 
 data class CompanyFinalState(
@@ -172,7 +186,10 @@ data class CompanyFinalState(
     val remainingInventory: Int,
     val latestMarketShare: Double,
     val brandStrength: Double,
-    val isActive: Boolean
+    val isActive: Boolean,
+    val modelAgeQuarters: Int = 0,
+    val modelRefreshCount: Int = 0,
+    val specializationExperienceYears: Double = 0.0
 )
 
 data class SimulationResult(
