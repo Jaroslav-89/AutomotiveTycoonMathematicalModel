@@ -62,3 +62,9 @@ The current 0.6.3 simulation remains a market/economic prototype. The long-term 
 ## Brand system foundation (prototype 0.7.0 development)
 
 The next implementation slice separates brand awareness, reputation, customer satisfaction and segment-specific loyalty. These values evolve from marketing, product quality, model freshness, price-value fit and sales fulfilment, then influence market appeal. The previous brandStrength value remains only as a derived compatibility metric. This is a one-brand-per-company foundation; reliability, warranty, service networks and multi-brand corporate ownership remain future work.
+
+
+
+## Director management and long-term market cycles (prototype 0.8.0 development)
+
+The simulation now introduces directors with seven management traits. Their skills affect demand forecasting, inventory policy, operating costs, product-refresh decisions, marketing effectiveness, pricing responses and AI strategy pivots. Long-term economic, input-cost and segment-preference cycles gradually change the external environment. Batch output also records cash drawdowns and the worst quarterly operating result so successful firms' difficult periods can be measured. The current branch is an experimental feature and requires CI/market-matrix validation before its coefficients are treated as calibrated.

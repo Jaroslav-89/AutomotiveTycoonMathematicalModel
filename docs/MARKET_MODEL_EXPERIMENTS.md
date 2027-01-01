@@ -377,3 +377,27 @@ Artifact: `automotive-tycoon-lab-debug`, ID `18405893519` (APK и оба CSV; с
 - Конечная известность на 100-летнем горизонте остаётся примерно в диапазоне 58–64%, то есть механизм насыщения/затухания не приводит к автоматическому заполнению шкалы до 100%.
 
 Это диагностические результаты, а не утверждение о финальном балансе. 100-летняя матрица имеет только три seed на ячейку research × volatility × strategy; рост риска PREMIUM нужно дополнительно исследовать на расширенной выборке и разложить по вкладам цены, удовлетворённости, лояльности и фактического выполнения спроса. Не следует компенсировать его произвольным бонусом или случайным шансом банкротства. Следующий шаг — анализ чувствительности брендовых коэффициентов и причин неудовлетворённого спроса, прежде чем менять формулы.
+
+
+
+## Director management and market-regime experiment — prototype 0.8.0 (validation pending)
+
+Implementation branch: `feature/director-management-and-market-cycles`.
+
+New model dimensions:
+- seven director traits and seven preset archetypes;
+- seeded, bounded trait variation for AI directors;
+- management effects on forecasting, inventory buffers, operating costs, model-refresh investments, marketing and AI pivots;
+- slow economic purchasing-power, input-cost and segment-preference cycles with independent seeded phases/periods;
+- diagnostics for cash peak-to-trough drawdown and worst quarterly operating profit.
+
+The CI adds a 100-year management sensitivity matrix covering all seven director archetypes, all six strategies, NONE/ADVANCED research and three volatility levels, with two seeds per cell. This is 504 additional runs; standard balanced-director 25-year/100-year matrices remain for historical comparability.
+
+The matrix must be assessed against these design requirements:
+1. Every strategy/segment can succeed and can fail under plausible differences in director quality and external conditions.
+2. No one segment dominates the full horizon; segment preference leadership rotates over decades.
+3. Strong balance sheets and good directors reduce risk but do not prevent negative cash-flow periods or drawdowns.
+4. Poor management increases risk through forecast errors, excess inventory, cost inefficiency, delayed pivots or premature investment—not through arbitrary bankruptcy probabilities.
+5. The same seed and configuration remain fully deterministic.
+
+Do not change coefficients solely to produce a target bankruptcy percentage. First inspect whether the failures and successes arise from distinguishable management choices and external regimes. Detailed matrix results will be added after CI completes.

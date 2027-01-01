@@ -302,3 +302,33 @@ Brand values remain bounded. On the 100-year matrix, average final awareness by 
 2. Increase seed count in targeted 100-year sensitivity experiments before changing coefficients.
 3. Add explicit brand identity/ID to public snapshots so later companies can own multiple brands.
 4. Only after explicit identity, introduce independent reliability, warranty/service and customer-feedback signals.
+
+
+
+## Current active task — director management and long-term market cycles (prototype 0.8.0)
+
+Active branch: `feature/director-management-and-market-cycles`, created from the latest validated brand foundation commit `e390a100e3e1b8ce05bf2d676e46d6a8ce206940`. This is a stacked feature branch on Draft PR #4.
+
+Implemented in code:
+- Seven DirectorTraits and seven DirectorArchetype presets.
+- Player-selectable director in Android Simulation Lab; AI directors are assigned seeded profiles with small deterministic trait variation.
+- Director traits influence forecast error, target inventory, price reaction, production/fixed costs, model-refresh investment thresholds/cost/quality, marketing effectiveness and AI pivot logic.
+- Three slow external cycles: purchasing power, production input costs and segment preference trends.
+- Quarterly snapshots expose economic/input-cost/trend indices and company director details.
+- Batch summary adds director dimension, peak-to-trough player cash drawdown and worst quarterly operating profit.
+- ManagementEconomyTest, engine and batch tests added.
+- CI workflow adds a 504-run 100-year director sensitivity matrix across all archetypes and strategies.
+
+Validation pending on this branch. Current commit before workflow/docs update: `52953a13db6dd18b938811a96bc36824a310ca01`. CI must pass JVM tests, baseline 25-year (360 runs), baseline 100-year (216 runs), management 100-year (504 runs) and Android APK before treating this slice as validated.
+
+Important scope limits:
+- Directors are assigned for the simulation lifetime in this prototype; CEO succession, dismissal and evolving personal traits are future work.
+- Director attributes influence decisions but do not directly add cash or force bankruptcy.
+- Long-term preference targets change gradually; no segment is scripted to win.
+- Coefficients are experimental. Inspect the director/strategy/volatility matrix and drawdown diagnostics before calibrating.
+
+Next steps after validation:
+1. Review whether each strategy has both successful and failed outcomes under plausible directors and environments.
+2. Verify segment leaders rotate over decades and formerly successful companies experience measurable drawdowns.
+3. Expand seed counts for any strategy/director cells showing extreme or ambiguous results.
+4. Tune only specific causal mechanisms; do not introduce arbitrary bankruptcy odds.
