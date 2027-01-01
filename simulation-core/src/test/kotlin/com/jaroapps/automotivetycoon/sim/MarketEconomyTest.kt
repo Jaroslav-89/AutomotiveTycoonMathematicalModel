@@ -48,6 +48,10 @@ class MarketEconomyTest {
         assertEquals(1.0, fresh)
         assertTrue(old < fresh)
         assertEquals(0.48, floor)
+        assertTrue(MarketSegment.PREMIUM.buyerBudgetMultiplier >
+            MarketSegment.ECONOMY.buyerBudgetMultiplier)
+        assertTrue(MarketSegment.PREMIUM.productDevelopmentCostMultiplier >
+            MarketSegment.ECONOMY.productDevelopmentCostMultiplier)
         assertTrue(veteranExperience > earlyExperience)
         assertTrue(veteranExperience <= 0.92)
         assertTrue(

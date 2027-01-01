@@ -337,7 +337,8 @@ class SimulationEngine {
                 ).toInt().coerceAtLeast(0)
             }
             val averageBuyerBudgetBySegment = MarketSegment.values().associateWith { segment ->
-                segment.referencePrice * purchasingPower * segmentBudgetIndices.getValue(segment)
+                segment.referencePrice * segment.buyerBudgetMultiplier *
+                    purchasingPower * segmentBudgetIndices.getValue(segment)
             }
             val affordabilityBySegment = MarketSegment.values().associateWith { segment ->
                 val suppliers = activeAtStart.filter { it.focus == segment }
@@ -409,7 +410,8 @@ class SimulationEngine {
                 )
                 val productionCashCost =
                     actualProduction * company.price * effectiveCostRatio
-                val fixedCosts = 5_800_000.0 + company.capacity * 165.0
+                val fixedCosts = (5_800_000.0 + company.capacity * 165.0) *
+                    company.focus.fixedOverheadMultiplier
                 val marketingCosts = 750_000.0 + company.brandStrength * 850_000.0
                 val researchExpense = if (company.isPlayer) {
                     config.playerResearchLevel.quarterlyCost
@@ -738,8 +740,11 @@ class SimulationEngine {
      */
     private fun updateProductLifecycle(company: CompanyState): Double {
         company.modelAgeQuarters = (company.modelAgeQuarters + 1).coerceAtMost(240)
-        val fullGenerationCost = 8_000_000.0 + company.capacity * 1_650.0
-        val faceliftCost = 2_500_000.0 + company.capacity * 425.0
+        val developmentCostMultiplier = company.focus.productDevelopmentCostMultiplier
+        val fullGenerationCost =
+            (8_000_000.0 + company.capacity * 1_650.0) * developmentCostMultiplier
+        val faceliftCost =
+            (2_500_000.0 + company.capacity * 425.0) * developmentCostMultiplier
 
         return when {
             company.modelAgeQuarters >= 24 &&

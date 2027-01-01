@@ -110,3 +110,6 @@ MarketEconomy contains deterministic, testable formulas for:
 CompanyState tracks model age, refresh count and segment experience. Experience accrues from actual sales relative to a capacity benchmark. The engine can fund an intermediate facelift and a more expensive full generation refresh only when liquidity permits. Refresh cost is included in quarterly operating profit. Product age and specialist maturity influence the offer score. Quarter and final snapshots expose product lifecycle metrics.
 
 Batch summaries now include average potential buyers, market purchase budget, player model age, refresh count and specialist experience. These are observability metrics for comparing strategies, not independent balance goals.
+
+
+Segment economics also include an initial buyer-budget multiplier, fixed-overhead multiplier and product-development cost multiplier. Average segment budget is reference price × segment budget multiplier × common purchasing-power index × segment-specific budget index. Fixed operating costs and facelift/full-generation costs are scaled by segment complexity. Strategy production-cost ratios now reflect economies of scale in mass production and the higher relative manufacturing complexity of sport/premium products.
