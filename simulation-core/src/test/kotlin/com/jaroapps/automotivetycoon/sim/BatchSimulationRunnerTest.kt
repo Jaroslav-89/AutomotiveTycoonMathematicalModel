@@ -27,7 +27,8 @@ class BatchSimulationRunnerTest {
         assertTrue(result.scenarios.all {
             it.medianPlayerCash.isFinite() &&
                 it.medianIndustryCash.isFinite() &&
-                it.averageActiveCompanies.isFinite()
+                it.averageActiveCompanies.isFinite() &&
+                it.averagePlayerForecastError.isFinite()
         })
     }
 
