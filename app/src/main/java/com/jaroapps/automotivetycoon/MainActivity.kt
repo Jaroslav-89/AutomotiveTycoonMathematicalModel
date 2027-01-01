@@ -66,12 +66,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SimulationLabScreen() {
     var years by remember { mutableFloatStateOf(30f) }
-    var companyCount by remember { mutableFloatStateOf(6f) }
-    var volatility by remember { mutableFloatStateOf(0.15f) }
+    var companyCount by remember { mutableFloatStateOf(10f) }
+    var volatility by remember { mutableFloatStateOf(0.25f) }
     var entryProbability by remember { mutableFloatStateOf(0.30f) }
-    var blackSwanProbability by remember { mutableFloatStateOf(0.22f) }
+    var blackSwanProbability by remember { mutableFloatStateOf(0.30f) }
     var researchLevel by remember { mutableStateOf(MarketResearchLevel.ADVANCED) }
     var researchMenuExpanded by remember { mutableStateOf(false) }
+    var playerCapital by remember { mutableFloatStateOf(250f) }
     var seedText by remember { mutableStateOf("42") }
     var strategy by remember { mutableStateOf(StrategyProfile.MASS_MARKET) }
     var strategyMenuExpanded by remember { mutableStateOf(false) }
@@ -123,9 +124,17 @@ private fun SimulationLabScreen() {
                         title = "Стартовые компании",
                         valueLabel = companyCount.toInt().toString(),
                         value = companyCount,
-                        range = 2f..15f,
-                        steps = 12,
+                        range = 6f..20f,
+                        steps = 13,
                         onValueChange = { companyCount = it }
+                    )
+                    ParameterSlider(
+                        title = "Стартовый капитал игрока",
+                        valueLabel = "${playerCapital.toInt()} млн",
+                        value = playerCapital,
+                        range = 50f..500f,
+                        steps = 44,
+                        onValueChange = { playerCapital = it }
                     )
                     ParameterSlider(
                         title = "Волатильность спроса",
@@ -221,7 +230,8 @@ private fun SimulationLabScreen() {
                                         randomSeed = seed,
                                         playerStrategy = strategy,
                                         playerResearchLevel = researchLevel,
-                                        blackSwanProbabilityPerYear = blackSwanProbability.toDouble()
+                                        blackSwanProbabilityPerYear = blackSwanProbability.toDouble(),
+                                        startingPlayerCash = playerCapital.toDouble() * 1_000_000.0
                                     )
                                 )
                             }.onFailure { error = it.message ?: "Не удалось выполнить симуляцию" }.getOrNull()
@@ -279,6 +289,13 @@ private fun ResultsSection(result: SimulationResult) {
     val player = result.playerFinal
     val lastQuarter = result.history.lastOrNull()
     val activeCount = lastQuarter?.activeCompanyCount ?: 0
+    val playerForecastError = result.history.mapNotNull { snapshot ->
+        snapshot.companies.firstOrNull { it.isPlayer }?.let { company ->
+            company.actualDemand.takeIf { it > 0 }?.let {
+                kotlin.math.abs(company.forecastDemand - company.actualDemand).toDouble() / it
+            }
+        }
+    }.average().takeIf { it.isFinite() } ?: 0.0
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Результаты", fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -290,6 +307,10 @@ private fun ResultsSection(result: SimulationResult) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MetricCard("Деньги игрока", formatMoney(player?.cash ?: 0.0), Modifier.weight(1f))
             MetricCard("Продано", formatUnits(player?.cumulativeUnitsSold ?: 0L), Modifier.weight(1f))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            MetricCard("Ошибка прогноза", "${(playerForecastError * 100).toInt()}%", Modifier.weight(1f))
+            MetricCard("Запасы отрасли", formatUnits(lastQuarter?.industryInventory ?: 0L), Modifier.weight(1f))
         }
 
         Card {
