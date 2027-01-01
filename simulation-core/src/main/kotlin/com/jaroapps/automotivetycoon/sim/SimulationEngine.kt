@@ -274,11 +274,10 @@ class SimulationEngine {
                     else unitsSold.toDouble() / unitsProduced
                 val inventoryRatio = company.inventory.toDouble() /
                     company.capacity.coerceAtLeast(1)
-                company.brandStrength = (
-                    company.brandStrength +
-                        if (sellThrough >= 0.90) 0.003 else -0.0015 -
-                            if (inventoryRatio > 0.60) 0.001 else 0.0
-                ).coerceIn(0.10, 0.95)
+                val brandChange = (if (sellThrough >= 0.90) 0.003 else -0.0015) -
+                    (if (inventoryRatio > 0.60) 0.001 else 0.0)
+                company.brandStrength = (company.brandStrength + brandChange)
+                    .coerceIn(0.10, 0.95)
 
                 quarterMetrics += CompanyQuarterResult(
                     companyId = company.id,
