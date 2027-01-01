@@ -99,6 +99,7 @@ data class SimulationConfig(
     val randomSeed: Long = 42L,
     val playerStrategy: StrategyProfile = StrategyProfile.MASS_MARKET,
     val playerResearchLevel: MarketResearchLevel = MarketResearchLevel.ADVANCED,
+    val playerDirector: DirectorArchetype = DirectorArchetype.BALANCED,
     val baseQuarterlyDemand: Int = 100_000,
     val maxCompanies: Int = 50,
     val blackSwanProbabilityPerYear: Double = 0.30,
@@ -158,7 +159,9 @@ data class CompanyQuarterResult(
     val brandReputation: Double = brandStrength,
     val brandSatisfaction: Double = brandStrength,
     val brandLoyalty: Double = brandStrength,
-    val brandLoyaltyBySegment: Map<MarketSegment, Double> = emptyMap()
+    val brandLoyaltyBySegment: Map<MarketSegment, Double> = emptyMap(),
+    val directorArchetype: DirectorArchetype = DirectorArchetype.BALANCED,
+    val directorTraits: DirectorTraits = directorArchetype.traits
 )
 
 data class MarketEventSnapshot(
@@ -185,7 +188,10 @@ data class QuarterSnapshot(
     val marketEvent: MarketEventSnapshot?,
     val marketSizeIndex: Double = 1.0,
     val totalPotentialBuyers: Int = totalDemand,
-    val totalPurchaseBudget: Double = 0.0
+    val totalPurchaseBudget: Double = 0.0,
+    val economicCycleIndex: Double = 1.0,
+    val inputCostIndex: Double = 1.0,
+    val segmentTrendCycleIndex: Double = 0.0
 )
 
 data class CompanyFinalState(
@@ -207,7 +213,9 @@ data class CompanyFinalState(
     val brandReputation: Double = brandStrength,
     val brandSatisfaction: Double = brandStrength,
     val brandLoyalty: Double = brandStrength,
-    val brandLoyaltyBySegment: Map<MarketSegment, Double> = emptyMap()
+    val brandLoyaltyBySegment: Map<MarketSegment, Double> = emptyMap(),
+    val directorArchetype: DirectorArchetype = DirectorArchetype.BALANCED,
+    val directorTraits: DirectorTraits = directorArchetype.traits
 )
 
 data class SimulationResult(

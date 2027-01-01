@@ -46,7 +46,8 @@ internal object BrandEconomy {
         referencePrice: Double,
         unitsSold: Int,
         actualDemand: Int,
-        marketingSpend: Double
+        marketingSpend: Double,
+        marketingEffectiveness: Double = 1.0
     ): BrandState {
         val quality = productQuality.coerceIn(0.0, 1.0)
         val freshness = modelAppeal.coerceIn(0.0, 1.0)
@@ -67,7 +68,9 @@ internal object BrandEconomy {
             ).coerceIn(0.05, 0.98)
         val reputation = approach(brand.reputation, reputationTarget, 0.025)
 
-        val marketingIntensity = (marketingSpend / 1_500_000.0).coerceIn(0.0, 2.0)
+        val marketingIntensity = (
+            marketingSpend * marketingEffectiveness.coerceIn(0.65, 1.35) / 1_500_000.0
+        ).coerceIn(0.0, 2.0)
         val salesVisibility = (unitsSold / 7_000.0).coerceIn(0.0, 1.0)
         // Marketing has diminishing returns as awareness approaches saturation.
         // Market presence helps maintain recognition; without support, awareness decays.

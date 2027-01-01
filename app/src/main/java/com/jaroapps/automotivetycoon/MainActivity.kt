@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jaroapps.automotivetycoon.sim.SimulationConfig
+import com.jaroapps.automotivetycoon.sim.DirectorArchetype
 import com.jaroapps.automotivetycoon.sim.SimulationEngine
 import com.jaroapps.automotivetycoon.sim.MarketResearchLevel
 import com.jaroapps.automotivetycoon.sim.MarketSegment
@@ -79,6 +80,8 @@ private fun SimulationLabScreen() {
     var seedText by remember { mutableStateOf("42") }
     var strategy by remember { mutableStateOf(StrategyProfile.MASS_MARKET) }
     var strategyMenuExpanded by remember { mutableStateOf(false) }
+    var director by remember { mutableStateOf(DirectorArchetype.BALANCED) }
+    var directorMenuExpanded by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<SimulationResult?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -218,6 +221,29 @@ private fun SimulationLabScreen() {
                         }
                     }
 
+                    Box {
+                        OutlinedButton(
+                            onClick = { directorMenuExpanded = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Директор компании: ${director.title}")
+                        }
+                        DropdownMenu(
+                            expanded = directorMenuExpanded,
+                            onDismissRequest = { directorMenuExpanded = false }
+                        ) {
+                            DirectorArchetype.values().forEach { option ->
+                                DropdownMenuItem(
+                                    text = { Text(option.title) },
+                                    onClick = {
+                                        director = option
+                                        directorMenuExpanded = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+
                     OutlinedTextField(
                         value = seedText,
                         onValueChange = { input -> seedText = input.filter { it.isDigit() || it == '-' } },
@@ -240,6 +266,7 @@ private fun SimulationLabScreen() {
                                         annualEntryProbability = entryProbability.toDouble(),
                                         randomSeed = seed,
                                         playerStrategy = strategy,
+                                        playerDirector = director,
                                         playerResearchLevel = researchLevel,
                                         blackSwanProbabilityPerYear = blackSwanProbability.toDouble(),
                                         startingPlayerCash = playerCapital.toDouble() * 1_000_000.0,
@@ -335,6 +362,26 @@ private fun ResultsSection(result: SimulationResult) {
                 "${String.format(Locale.US, "%.1f", player?.specializationExperienceYears ?: 0.0)} лет",
                 Modifier.weight(1f)
             )
+        }
+        Card {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Директор компании", fontWeight = FontWeight.SemiBold)
+                Text(
+                    player?.directorArchetype?.title ?: "—",
+                    fontWeight = FontWeight.Medium
+                )
+                val traits = player?.directorTraits
+                DirectorTraitLine("Рыночное чутьё", traits?.marketInsight ?: 0.0)
+                DirectorTraitLine("Операционная дисциплина", traits?.operationalDiscipline ?: 0.0)
+                DirectorTraitLine("Финансовая дисциплина", traits?.financialDiscipline ?: 0.0)
+                DirectorTraitLine("Адаптивность", traits?.adaptability ?: 0.0)
+                DirectorTraitLine("Продуктовое видение", traits?.productVision ?: 0.0)
+                DirectorTraitLine("Склонность к риску", traits?.riskTolerance ?: 0.0)
+                DirectorTraitLine("Коммерческие навыки", traits?.commercialSkill ?: 0.0)
+            }
         }
         Card {
             Column(
@@ -482,6 +529,12 @@ private fun MarketEconomySection(snapshot: QuarterSnapshot) {
                 fontSize = 11.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Text(
+                "Индекс внешних издержек: ${(snapshot.inputCostIndex * 100).toInt()}% · " +
+                    "долгосрочный сдвиг предпочтений: ${(snapshot.segmentTrendCycleIndex * 100).toInt()}%",
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             snapshot.segments.forEach { segment ->
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -508,6 +561,21 @@ private fun MarketEconomySection(snapshot: QuarterSnapshot) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DirectorTraitLine(title: String, value: Double) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, modifier = Modifier.weight(1f), fontSize = 12.sp)
+        Text(
+            "${(value * 100).toInt()}%",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold
+        )
     }
 }
 

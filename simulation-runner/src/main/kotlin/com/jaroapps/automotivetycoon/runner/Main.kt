@@ -2,6 +2,7 @@ package com.jaroapps.automotivetycoon.runner
 
 import com.jaroapps.automotivetycoon.sim.BatchExperimentConfig
 import com.jaroapps.automotivetycoon.sim.BatchSimulationRunner
+import com.jaroapps.automotivetycoon.sim.DirectorArchetype
 import com.jaroapps.automotivetycoon.sim.MarketResearchLevel
 import com.jaroapps.automotivetycoon.sim.SimulationConfig
 import com.jaroapps.automotivetycoon.sim.SimulationEngine
@@ -110,6 +111,12 @@ private fun runBatch(args: List<String>) {
         ?: listOf(0.05, 0.25, 0.45)
     val blackSwanProbability = args.getOrNull(5)?.toDoubleOrNull() ?: 0.30
     val outputFileName = args.getOrNull(6) ?: "batch-summary.csv"
+    val directors = args.getOrNull(7)?.split(',')?.mapNotNull { name ->
+        DirectorArchetype.values().firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+    }?.takeIf { it.isNotEmpty() } ?: listOf(DirectorArchetype.BALANCED)
+    val researchLevels = args.getOrNull(8)?.split(',')?.mapNotNull { name ->
+        MarketResearchLevel.values().firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+    }?.takeIf { it.isNotEmpty() } ?: MarketResearchLevel.values().toList()
 
     val config = BatchExperimentConfig(
         years = years,
@@ -117,14 +124,15 @@ private fun runBatch(args: List<String>) {
         firstSeed = firstSeed,
         seedsPerScenario = seedCount,
         volatilityLevels = volatilityLevels,
-        researchLevels = MarketResearchLevel.values().toList(),
+        researchLevels = researchLevels,
         strategies = StrategyProfile.values().toList(),
-        blackSwanProbabilityPerYear = blackSwanProbability
+        blackSwanProbabilityPerYear = blackSwanProbability,
+        directors = directors
     )
 
     println("Automotive Tycoon batch experiments")
     println("Years per run: ${config.years}")
-    println("Strategies: ${config.strategies.size}; research levels: ${config.researchLevels.size}")
+    println("Strategies: ${config.strategies.size}; directors: ${config.directors.size}; research levels: ${config.researchLevels.size}")
     println("Volatility levels: ${config.volatilityLevels.joinToString()}")
     println("Seeds per combination: ${config.seedsPerScenario}")
     println("Total simulations: ${config.totalRuns}")
@@ -134,7 +142,7 @@ private fun runBatch(args: List<String>) {
     val csv = File(outputFileName)
     csv.writeText(buildString {
         appendLine(
-            "strategy,research_level,demand_volatility,runs,player_bankruptcies," +
+            "strategy,director,research_level,demand_volatility,runs,player_bankruptcies," +
                 "player_bankruptcy_rate,median_player_cash,median_industry_cash," +
                 "average_active_companies,average_entrants,average_bankruptcies," +
                 "average_market_events,average_unsold_inventory,average_player_forecast_error_rate," +
@@ -142,12 +150,14 @@ private fun runBatch(args: List<String>) {
                 "average_player_model_age_quarters,average_player_model_refresh_count," +
                 "average_player_specialization_experience_years,average_player_brand_awareness," +
                 "average_player_brand_reputation,average_player_brand_satisfaction," +
-                "average_player_brand_loyalty"
+                "average_player_brand_loyalty,average_player_peak_to_trough_cash_drawdown," +
+                "average_player_worst_quarterly_operating_profit"
         )
         result.scenarios.forEach { row ->
             appendLine(
                 listOf(
                     row.strategy.name,
+                    row.directorArchetype.name,
                     row.researchLevel.name,
                     row.demandVolatility,
                     row.runs,
@@ -169,7 +179,9 @@ private fun runBatch(args: List<String>) {
                     row.averagePlayerBrandAwareness,
                     row.averagePlayerBrandReputation,
                     row.averagePlayerBrandSatisfaction,
-                    row.averagePlayerBrandLoyalty
+                    row.averagePlayerBrandLoyalty,
+                    row.averagePlayerPeakToTroughCashDrawdown,
+                    row.averagePlayerWorstQuarterlyOperatingProfit
                 ).joinToString(",")
             )
         }
@@ -196,7 +208,7 @@ private fun runBatch(args: List<String>) {
     println("Scenario summary (median player cash / bankruptcy rate):")
     allRuns.forEach { row ->
         println(
-            "${row.strategy.name.padEnd(14)} ${row.researchLevel.name.padEnd(9)} " +
+            "${row.strategy.name.padEnd(14)} ${row.directorArchetype.name.padEnd(24)} ${row.researchLevel.name.padEnd(9)} " +
                 "vol=${formatNumber(row.demandVolatility)} " +
                 "cash=${formatMoney(row.medianPlayerCash)} " +
                 "bankrupt=${formatNumber(row.playerBankruptcyRate * 100)}% " +
@@ -204,7 +216,9 @@ private fun runBatch(args: List<String>) {
                 "refreshes=${formatNumber(row.averagePlayerModelRefreshCount)} " +
                 "segmentExperience=${formatNumber(row.averagePlayerSpecializationExperienceYears)}y " +
                 "brandAwareness=${formatNumber(row.averagePlayerBrandAwareness)} " +
-                "brandLoyalty=${formatNumber(row.averagePlayerBrandLoyalty)}"
+                "brandLoyalty=${formatNumber(row.averagePlayerBrandLoyalty)} " +
+                "cashDrawdown=${formatNumber(row.averagePlayerPeakToTroughCashDrawdown * 100)}% " +
+                "worstQuarter=${formatMoney(row.averagePlayerWorstQuarterlyOperatingProfit)}"
         )
     }
 }

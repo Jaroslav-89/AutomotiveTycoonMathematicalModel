@@ -182,3 +182,47 @@ Brand loyalty is stored by segment now, even though a company currently operates
 The current awareness transition applies diminishing returns as awareness approaches its upper bound, plus a small sales-visibility contribution and baseline decay. The signal remains bounded and does not grow linearly without limit. This is a prototype-level recognition model, not regional survey sampling or a detailed advertising-reach simulation.
 
 Validated branch commit `68d7e089df977eedbb7fce2c0670d48e23940096` passed JVM tests, both batch matrices (360 × 25-year and 216 × 100-year runs), Android debug APK build and artifact upload in CI run #53151539307. Batch outputs include all four brand metrics. The experiment exposed increased long-horizon PREMIUM insolvency risk, particularly under high volatility; see `docs/MARKET_MODEL_EXPERIMENTS.md`. This remains an open calibration issue, not a reason to add arbitrary outcome modifiers.
+
+
+
+## Director management and external market regimes — prototype 0.8.0
+
+### Director state and decision boundaries
+
+`DirectorTraits` is an immutable normalized vector with market insight, operational discipline, financial discipline, adaptability, product vision, risk tolerance and commercial skill. `DirectorArchetype` defines player-selectable presets; AI companies receive a seeded archetype and small seeded trait variation.
+
+`DirectorEconomy` is a pure formula layer. It does not award arbitrary cash or manipulate bankruptcy checks. It changes:
+- forecast error band through market insight;
+- target inventory buffer through risk tolerance and discipline;
+- variable production cost through operational discipline;
+- fixed overhead through financial discipline;
+- price response and AI pivot thresholds/probability through adaptability;
+- refresh liquidity reserve, cost and quality improvement through finance/risk/product vision;
+- brand marketing effectiveness through commercial skill.
+
+The engine stores archetype and trait vector on each company and exposes them in quarterly/final snapshots. AI pivot decisions remain gated by observed losses, liquidity and segment opportunity. Player director is selected through SimulationConfig/Simulation Lab; automatic CEO succession and evolving traits are not implemented yet.
+
+### Slow market regimes
+
+`MarketRegime` provides deterministic targets for:
+- economic purchasing power;
+- input costs;
+- segment preference trends.
+
+Each cycle has a seeded random phase and period. The engine moves current market state gradually toward these targets and applies bounded noise/events. Segment preference targets are shifted additively and normalized later with the other preference multipliers, allowing every segment to lead during some phase without hard-coding a permanent winner. Input cost affects production and inventory carrying costs. Quarter snapshots expose the current economic, input-cost and structural-trend indices.
+
+### Validation diagnostics
+
+Batch summaries are keyed by strategy, director archetype, research level and volatility. In addition to bankruptcy and median cash, they report peak-to-trough player cash drawdown and worst quarterly operating profit. These metrics help identify companies that survive but undergo severe downturns. Coefficients and outcome distribution must be reviewed through fixed-seed matrix experiments before being considered balanced.
+
+
+
+## Prototype 0.8.0 validation — directors and slow market regimes
+
+CI run #53154596613 passed all jobs at code commit `9415c78dd47973e59fea0f179dd859e42c505c4d`: JVM tests, baseline 25-year matrix (360 runs), baseline 100-year matrix (216 runs), director sensitivity matrix (504 runs), Android debug APK and artifact upload.
+
+The director matrix has 252 summary cells (6 strategy profiles × 7 archetypes × 2 research levels × 3 volatility levels), two seeds per cell. Public quarter/final snapshots expose director archetype and trait vector; quarter snapshots expose the economic, input-cost and segment-trend indices. Batch output records cash peak-to-trough drawdown and worst quarterly operating profit.
+
+Initial results show bankruptcies in every strategic profile when aggregated across director archetypes, while several profiles survive under disciplined/turnaround management. Some director profiles are very extreme in this sample (RECKLESS_PROMOTER 72/72 bankrupt; FINANCIAL_STEWARD and TURNAROUND_SPECIALIST 0/72). The sample is too small to treat these rates as calibrated probabilities. Long-run preference rotation test (70 years, seed 90817) confirms that each of the five segments becomes the top preference at least once.
+
+The model is not yet a full management game: player director is selected at simulation start, CEO succession is not present, and player strategic pivots/manual operating decisions remain future work. The current director vector is a deterministic management policy affecting observable decisions, not direct cash grants or bankruptcy odds.

@@ -162,7 +162,7 @@ class SimulationEngineTest {
     }
 
     @Test
-    fun `under-capitalized player can go bankrupt in a persistently tiny market`() {
+    fun `even a financially disciplined director can fail in a structurally tiny market`() {
         val result = SimulationEngine().run(
             SimulationConfig(
                 years = 5,
@@ -173,6 +173,7 @@ class SimulationEngineTest {
                 annualEntryProbability = 0.0,
                 blackSwanProbabilityPerYear = 0.0,
                 playerResearchLevel = MarketResearchLevel.NONE,
+                playerDirector = DirectorArchetype.FINANCIAL_STEWARD,
                 startingPlayerCash = 40_000_000.0,
                 randomSeed = 17L
             )
@@ -267,6 +268,97 @@ class SimulationEngineTest {
         assertEquals(playerQuarters.last().brandReputation, finalPlayer.brandReputation)
         assertEquals(playerQuarters.last().brandSatisfaction, finalPlayer.brandSatisfaction)
         assertEquals(playerQuarters.last().brandLoyalty, finalPlayer.brandLoyalty)
+    }
+
+    @Test
+    fun `director archetypes produce deterministic but different management outcomes`() {
+        val base = SimulationConfig(
+            years = 18,
+            startingCompanies = 8,
+            demandVolatility = 0.18,
+            annualEntryProbability = 0.0,
+            blackSwanProbabilityPerYear = 0.0,
+            randomSeed = 77123L
+        )
+        val turnaround = SimulationEngine().run(
+            base.copy(playerDirector = DirectorArchetype.TURNAROUND_SPECIALIST)
+        )
+        val reckless = SimulationEngine().run(
+            base.copy(playerDirector = DirectorArchetype.RECKLESS_PROMOTER)
+        )
+        val turnaroundRepeat = SimulationEngine().run(
+            base.copy(playerDirector = DirectorArchetype.TURNAROUND_SPECIALIST)
+        )
+
+        assertEquals(turnaround, turnaroundRepeat)
+        assertTrue(turnaround.playerFinal?.directorArchetype == DirectorArchetype.TURNAROUND_SPECIALIST)
+        assertTrue(reckless.playerFinal?.directorArchetype == DirectorArchetype.RECKLESS_PROMOTER)
+        assertTrue(turnaround.playerFinal?.cash != reckless.playerFinal?.cash)
+        assertTrue(turnaround.history.all { it.economicCycleIndex in 0.58..1.45 })
+        assertTrue(turnaround.history.all { it.inputCostIndex in 0.82..1.22 })
+    }
+
+    @Test
+    fun `long horizon market regimes change segment popularity and input costs`() {
+        val result = SimulationEngine().run(
+            SimulationConfig(
+                years = 70,
+                startingCompanies = 8,
+                demandVolatility = 0.08,
+                annualEntryProbability = 0.0,
+                blackSwanProbabilityPerYear = 0.0,
+                randomSeed = 90817L
+            )
+        )
+        val snapshots = result.history
+        val leadingSegments = snapshots.map { quarter ->
+            quarter.segments.maxBy { it.preferenceWeight }.segment
+        }.toSet()
+
+        assertTrue(snapshots.map { it.economicCycleIndex }.max() -
+            snapshots.map { it.economicCycleIndex }.min() > 0.08)
+        assertTrue(snapshots.map { it.inputCostIndex }.max() -
+            snapshots.map { it.inputCostIndex }.min() > 0.025)
+        assertTrue(snapshots.map { it.segmentTrendCycleIndex }.min() < -0.8)
+        assertTrue(snapshots.map { it.segmentTrendCycleIndex }.max() > 0.8)
+        assertEquals(
+            MarketSegment.values().toSet(),
+            leadingSegments,
+            "Every segment should lead demand during a sufficiently long multi-decade simulation."
+        )
+    }
+
+    @Test
+    fun `turnaround director can survive a long volatile market while facing severe quarters`() {
+        val result = SimulationEngine().run(
+            SimulationConfig(
+                years = 100,
+                startingCompanies = 10,
+                demandVolatility = 0.45,
+                annualEntryProbability = 0.30,
+                blackSwanProbabilityPerYear = 0.30,
+                randomSeed = 2001L,
+                playerStrategy = StrategyProfile.PREMIUM,
+                playerResearchLevel = MarketResearchLevel.ADVANCED,
+                playerDirector = DirectorArchetype.TURNAROUND_SPECIALIST
+            )
+        )
+
+        assertTrue(result.playerFinal?.isActive == true)
+        val playerQuarters = result.history.mapNotNull { snapshot ->
+            snapshot.companies.firstOrNull { it.isPlayer }
+        }
+        assertTrue(playerQuarters.any { it.operatingProfit < 0.0 })
+
+        var peakCash = 0.0
+        var maxDrawdown = 0.0
+        playerQuarters.forEach { quarter ->
+            peakCash = maxOf(peakCash, quarter.cash)
+            if (peakCash > 0.0) {
+                maxDrawdown = maxOf(maxDrawdown, (peakCash - quarter.cash) / peakCash)
+            }
+        }
+        assertTrue(maxDrawdown > 0.02, "Survival should not imply immunity from cash drawdowns.")
     }
 
     @Test

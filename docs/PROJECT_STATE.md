@@ -302,3 +302,103 @@ Brand values remain bounded. On the 100-year matrix, average final awareness by 
 2. Increase seed count in targeted 100-year sensitivity experiments before changing coefficients.
 3. Add explicit brand identity/ID to public snapshots so later companies can own multiple brands.
 4. Only after explicit identity, introduce independent reliability, warranty/service and customer-feedback signals.
+
+
+
+## Current active task — director management and long-term market cycles (prototype 0.8.0)
+
+Active branch: `feature/director-management-and-market-cycles`, created from the latest validated brand foundation commit `e390a100e3e1b8ce05bf2d676e46d6a8ce206940`. This is a stacked feature branch on Draft PR #4.
+
+Implemented in code:
+- Seven DirectorTraits and seven DirectorArchetype presets.
+- Player-selectable director in Android Simulation Lab; AI directors are assigned seeded profiles with small deterministic trait variation.
+- Director traits influence forecast error, target inventory, price reaction, production/fixed costs, model-refresh investment thresholds/cost/quality, marketing effectiveness and AI pivot logic.
+- Three slow external cycles: purchasing power, production input costs and segment preference trends.
+- Quarterly snapshots expose economic/input-cost/trend indices and company director details.
+- Batch summary adds director dimension, peak-to-trough player cash drawdown and worst quarterly operating profit.
+- ManagementEconomyTest, engine and batch tests added.
+- CI workflow adds a 504-run 100-year director sensitivity matrix across all archetypes and strategies.
+
+Validation pending on this branch. Current commit before workflow/docs update: `52953a13db6dd18b938811a96bc36824a310ca01`. CI must pass JVM tests, baseline 25-year (360 runs), baseline 100-year (216 runs), management 100-year (504 runs) and Android APK before treating this slice as validated.
+
+Important scope limits:
+- Directors are assigned for the simulation lifetime in this prototype; CEO succession, dismissal and evolving personal traits are future work.
+- Director attributes influence decisions but do not directly add cash or force bankruptcy.
+- Long-term preference targets change gradually; no segment is scripted to win.
+- Coefficients are experimental. Inspect the director/strategy/volatility matrix and drawdown diagnostics before calibrating.
+
+Next steps after validation:
+1. Review whether each strategy has both successful and failed outcomes under plausible directors and environments.
+2. Verify segment leaders rotate over decades and formerly successful companies experience measurable drawdowns.
+3. Expand seed counts for any strategy/director cells showing extreme or ambiguous results.
+4. Tune only specific causal mechanisms; do not introduce arbitrary bankruptcy odds.
+
+
+
+## Валидация управления и долгосрочных рыночных циклов — prototype 0.8.0
+
+Активная ветка: `feature/director-management-and-market-cycles`.  
+PR #5: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/5 (open, Draft, base = PR #4 branch). PR #1–#5 остаются Draft; ничего не слито.
+
+Последний проверенный code commit: `9415c78dd47973e59fea0f179dd859e42c505c4d`.  
+CI run #53154596613 — SUCCESS: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53154596613
+
+Все этапы прошли:
+- JVM tests;
+- 25-year matrix — 360 runs;
+- 100-year matrix — 216 runs;
+- director management matrix — 504 runs;
+- Android debug APK + artifact upload.
+
+Artifact ID `18407936615`, `automotive-tycoon-lab-debug`: APK, 25-year CSV, 100-year CSV и management-100-year CSV.
+
+### Ключевой результат
+
+В management-матрице каждый из шести стратегических профилей получил и успешные, и банкротные запуски:
+- MASS_MARKET — 14/84 банкротств;
+- FAMILY — 12/84;
+- SUV — 12/84;
+- SPORT — 29/84;
+- PREMIUM — 38/84;
+- NICHE — 12/84.
+
+NICHE использует тот же сегмент SPORT с другой производственной/позиционной конфигурацией. Значит, все пять сегментов могут как пережить 100-летнюю симуляцию, так и потерять компанию в зависимости от директора/условий.
+
+Банкротства по директору:
+- BALANCED — 2/72;
+- FINANCIAL_STEWARD — 0/72;
+- MARKET_ADAPTER — 1/72;
+- PRODUCT_VISIONARY — 18/72;
+- AGGRESSIVE_EXPANSIONIST — 24/72;
+- RECKLESS_PROMOTER — 72/72;
+- TURNAROUND_SPECIALIST — 0/72.
+
+Крайние результаты финансового управляющего, антикризисного управляющего и безрассудного промоутера пока предварительны: в ячейке было только два seed. Расширить выборку и стресс-тестировать эти archetypes, прежде чем считать их окончательно сбалансированными.
+
+Результаты показывают, что победитель меняется с профилем руководителя: NICHE лидирует при BALANCED/AGGRESSIVE/PRODUCT_VISIONARY, PREMIUM — при FINANCIAL_STEWARD/MARKET_ADAPTER/TURNAROUND_SPECIALIST. У MARKET_ADAPTER лидер меняется с PREMIUM на NICHE при высокой волатильности.
+
+У успешных компаний есть тяжёлые кварталы и денежные просадки. Например, PREMIUM+BALANCED: 10/12 запусков выжили, при среднем peak-to-trough drawdown около 72.7% и средней худшей квартальной операционной прибыли около −$210m. Для FINANCIAL_STEWARD и TURNAROUND_SPECIALIST худшие квартальные результаты тоже отрицательные, несмотря на отсутствие банкротств в этой выборке.
+
+70-летний детерминированный тест на seed 90817 подтвердил, что каждый сегмент хотя бы однажды становился лидером рыночных предпочтений. Цикл структурных предпочтений имеет период 72–120 кварталов; амплитуда цели 0.20, скорость адаптации 0.045.
+
+### Ограничения и следующие шаги
+
+1. Увеличить seed count для управленческой матрицы (сейчас 2 seed на каждую research × volatility × strategy × director ячейку).
+2. Проверить, могут ли FINANCIAL_STEWARD и TURNAROUND_SPECIALIST обанкротиться при низком стартовом капитале/тяжёлых режимах; проверить, может ли RECKLESS_PROMOTER иногда выжить при благоприятном рынке, либо сохранить его как намеренно катастрофический архетип.
+3. Подробно проверить сегментные смены AI-компаний и сравнить ротацию предпочтений с фактической прибыльностью по эпохам.
+4. После стабилизации менеджмента добавить CEO succession/смену директора и возможность менять стратегию игрока через управленческие решения.
+
+
+
+## Дополнительные стресс-тесты управления — CI #120
+
+После первой 504-run матрицы добавлены две адресные проверки в `SimulationEngineTest`, код коммита `8c77602d88f89bdf9d042dc3b9d7e293cef0fbf9`:
+1. Даже `FINANCIAL_STEWARD` должен обанкротиться при структурно недостаточном капитале и крайне малом рынке (стартовый cash $40m, 1,500 потенциальных покупателей за квартал, пятилетний горизонт). Это проверяет, что качество руководства не отменяет физические финансовые ограничения.
+2. `TURNAROUND_SPECIALIST` в Premium-сегменте проходит 100-летний сценарий при volatility 0.45 и seed 2001, оставаясь активным при отрицательных квартальных операционных результатах и peak-to-trough drawdown выше 2%. Это проверяет, что временные убытки и просадки не равны автоматическому банкротству.
+
+CI run #53155686735 завершился SUCCESS на head `8c77602d88f89bdf9d042dc3b9d7e293cef0fbf9`: JVM tests, 25-year matrix (360 runs), 100-year matrix (216 runs), director matrix (504 runs), Android debug APK и artifact upload — PASS.
+
+Run: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53155686735  
+Artifact ID: `18408152163`, `automotive-tycoon-lab-debug` (APK + 25y/100y/management CSV).
+
+Документационный коммит `f5a0d8b142b2dab87da46e4baefe7b0aee8ca6ee` также прошёл CI #119 SUCCESS. Этот текущий Project State фиксирует дополнения к стресс-тестам; PR #5 остаётся Draft.
