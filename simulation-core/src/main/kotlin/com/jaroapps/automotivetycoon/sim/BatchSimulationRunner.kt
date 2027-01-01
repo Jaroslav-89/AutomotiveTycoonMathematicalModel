@@ -4,14 +4,14 @@ import kotlin.math.max
 
 data class BatchExperimentConfig(
     val years: Int = 40,
-    val startingCompanies: Int = 6,
+    val startingCompanies: Int = 10,
     val firstSeed: Long = 1L,
     val seedsPerScenario: Int = 5,
-    val volatilityLevels: List<Double> = listOf(0.05, 0.20, 0.35),
+    val volatilityLevels: List<Double> = listOf(0.05, 0.25, 0.45),
     val researchLevels: List<MarketResearchLevel> = MarketResearchLevel.values().toList(),
     val strategies: List<StrategyProfile> = StrategyProfile.values().toList(),
     val annualEntryProbability: Double = 0.30,
-    val blackSwanProbabilityPerYear: Double = 0.22,
+    val blackSwanProbabilityPerYear: Double = 0.30,
     val maxCompanies: Int = 50
 ) {
     init {
