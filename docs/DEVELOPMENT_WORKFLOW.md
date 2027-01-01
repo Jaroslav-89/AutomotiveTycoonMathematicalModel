@@ -1,0 +1,51 @@
+# Development Workflow
+
+## Branch strategy
+
+- `main`: stable baseline/release branch. Do not develop features directly here.
+- `dev`: integration branch for ongoing work.
+- `feature/<short-name>`: task branches created from latest `dev`.
+- `fix/<short-name>`: bug-fix branches created from latest `dev`.
+
+Normal flow:
+1. Fetch latest state and inspect `dev`.
+2. Create focused feature/fix branch from `dev`.
+3. Implement a coherent task.
+4. Run relevant unit tests and Android build.
+5. Update documentation and `docs/PROJECT_STATE.md`.
+6. Push and open PR targeting `dev`.
+7. Inspect CI and review diff.
+8. Merge only after checks pass.
+
+Tiny documentation-only corrections may be committed directly to `dev`. Never force-push shared branches.
+
+## Required checks
+
+- `./gradlew :simulation-core:test`
+- `./gradlew :simulation-runner:test`
+- `./gradlew :app:assembleDebug`
+
+Add/update tests for every economic rule change. Formula changes must include the expected effect and the experiment used to verify it.
+
+## Documentation rules
+
+After every task:
+- update `docs/PROJECT_STATE.md` with changes, test results and next task;
+- update `docs/GAME_DESIGN.md` when game rules/decisions change;
+- update `docs/TECHNICAL_ARCHITECTURE.md` when module boundaries or data flow change;
+- keep unresolved questions open until evidence or explicit decision resolves them.
+
+Do not silently turn provisional numbers into final rules.
+
+## Simulation experiment rules
+
+- Every experiment records config and random seed.
+- Use identical seed sets when comparing engine versions.
+- Use multiple seeds for balance conclusions.
+- Test short/long, low/high volatility, low/high company entry.
+- Preserve CSV/report outputs when they explain a change.
+- One run is not evidence of balance.
+
+## Code quality
+
+Keep simulation-core independent from Android. Prefer immutable public results and isolated internal state. Avoid hidden randomness/global state. Name units explicitly (dollars, units/quarter, share 0..1). Avoid dependencies when Kotlin standard library is enough.
