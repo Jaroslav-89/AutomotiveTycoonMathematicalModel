@@ -24,8 +24,9 @@ The Android app is a development laboratory first. It is not yet the final playe
 The first prototype intentionally uses simplified and provisional rules:
 - five demand segments;
 - one offer per company;
-- quarterly market demand and preference changes;
-- simple company policies, production, sales, cash flow, entry, and bankruptcy checks;
+- quarterly macro purchasing-power and segment-preference changes;
+- positive and negative market events with duration;
+- forecast-driven production, inventory costs, paid research accuracy, cash flow, entry and bankruptcy;
 - reproducible runs through a configurable random seed.
 
 These rules are scaffolding for experimentation, not a balanced or final economy.
@@ -36,11 +37,14 @@ Requirements: JDK 17, Android SDK platform 37.0 (Build Tools 36.0.0), and the Gr
 
 ~~~bash
 ./gradlew :simulation-core:test
-./gradlew :simulation-runner:run --args="50 8 0.15 42"
+./gradlew :simulation-runner:run --args="50 8 0.20 42 ADVANCED"
+./gradlew :simulation-runner:run --args="batch 25 6 1 2 0.05,0.25,0.45 0.22"
 ./gradlew :app:assembleDebug
 ~~~
 
-CLI arguments: years, total starting companies (including the player company), demand volatility (0.0–0.5), and random seed. The runner writes `simulation-report.csv` in the working directory.
+Single-run arguments: years, starting companies, demand volatility (0.0–0.5), random seed, and optional research level (`NONE`, `BASIC`, `ADVANCED`, `PREMIUM`). The runner writes `simulation-report.csv`.
+
+Batch arguments: `batch <years> <companies> <firstSeed> <seedsPerScenario> <comma-separated-volatilities> <annualBlackSwanProbability>`. The batch runner crosses every player strategy with all research levels, the supplied volatility levels, and a reproducible seed range. It prints a scenario matrix and writes `batch-summary.csv`.
 
 ## Important
 
