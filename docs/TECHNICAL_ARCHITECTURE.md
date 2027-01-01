@@ -95,7 +95,7 @@ The quarterly market now keeps separate state for:
 - segment preference weights: a normalized changing split of the potential buyer pool;
 - one buyer-budget index per segment, multiplied by the common household purchasing-power index;
 - segment average buyer budget and aggregate purchase budget of potential buyers;
-- segment affordability multiplier and effective demand at current market offer prices.
+- segment affordability multiplier and effective demand at current market offer prices. The affordability multiplier uses a logistic distribution approximation: the average buyer budget is the centre of a heterogeneous buyer-budget distribution, not a universal hard cutoff.
 
 The engine allocates potential buyers first. It then estimates each segment's capacity-weighted average offer price and applies MarketEconomy's affordability multiplier. Effective demand is the number of potential buyers still willing/able to purchase at the current price level. If a segment has no active offer, its potential buyer pool and unmet opportunity are preserved.
 

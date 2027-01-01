@@ -23,9 +23,14 @@ internal object MarketEconomy {
             !averageBuyerBudget.isFinite() || averageBuyerBudget <= 0.0
         ) return 1.0
 
-        val overBudgetRatio = averageOfferPrice / averageBuyerBudget
-        val excessPrice = max(0.0, overBudgetRatio - 1.0)
-        return exp(-segment.priceElasticity * excessPrice).coerceIn(0.08, 1.0)
+        // Buyer budgets are heterogeneous: the average is the centre of a
+        // distribution, not a hard threshold shared by every household.
+        // A logistic curve estimates the fraction of potential buyers whose
+        // available budget covers the current segment's typical offer price.
+        val priceToBudgetRatio = averageOfferPrice / averageBuyerBudget
+        val exponent = (4.0 * segment.priceElasticity * (priceToBudgetRatio - 1.0))
+            .coerceIn(-30.0, 30.0)
+        return (1.0 / (1.0 + exp(exponent))).coerceIn(0.08, 1.0)
     }
 
     /** Design freshness decays with model age; periodic refreshes reset that age. */

@@ -9,8 +9,11 @@ class MarketEconomyTest {
     @Test
     fun `higher prices reduce buyers and premium is less elastic`() {
         val budget = 50_000.0
-        val affordable = MarketEconomy.affordabilityMultiplier(
+        val averagePrice = MarketEconomy.affordabilityMultiplier(
             MarketSegment.ECONOMY, 50_000.0, budget
+        )
+        val discountedPrice = MarketEconomy.affordabilityMultiplier(
+            MarketSegment.ECONOMY, 45_000.0, budget
         )
         val expensiveEconomy = MarketEconomy.affordabilityMultiplier(
             MarketSegment.ECONOMY, 75_000.0, budget
@@ -19,8 +22,9 @@ class MarketEconomyTest {
             MarketSegment.PREMIUM, 75_000.0, budget
         )
 
-        assertEquals(1.0, affordable)
-        assertTrue(expensiveEconomy < affordable)
+        assertEquals(0.5, averagePrice)
+        assertTrue(discountedPrice > averagePrice)
+        assertTrue(expensiveEconomy < averagePrice)
         assertTrue(expensivePremium > expensiveEconomy)
         assertTrue(expensivePremium < 1.0)
     }
