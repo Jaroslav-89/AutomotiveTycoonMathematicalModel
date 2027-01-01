@@ -73,3 +73,16 @@ Initial baseline:
 - Activity Compose 1.13.0.
 
 AGP 9 has built-in Kotlin; do not apply `org.jetbrains.kotlin.android` to Android app module. Apply matching Kotlin Compose Compiler plugin. Revisit pinned versions only with compatibility check and successful CI.
+
+
+## Forecast timing and strategy persistence experiments
+
+Quarter processing separates the production decision from realized current-quarter demand. Forecasts use lagged segment-demand observations and recent trend; the engine then updates macro conditions and may introduce a new event before actual buyer allocation. `CompanyQuarterResult` contains both `forecastDemand` and `actualDemand`.
+
+`MarketResearchLevel` changes the forecast error band and imposes a recurring quarterly expense. Batch summaries now include average relative forecast error for active player quarters with positive realized demand (MAPE-style rate).
+
+CLI batch mode accepts an optional final output filename. CI maintains two separate artifacts:
+- `batch-summary-25y.csv`: 25-year matrix across all six strategies, four research levels, three volatility values and five seeds (360 runs).
+- `batch-summary-100y.csv`: 100-year persistence matrix across all six strategies, four research levels, one medium volatility level and three seeds (72 runs).
+
+Both use ten starting companies and market-event probability 0.30 per year. The matrices are research tools; their numeric outputs should not be treated as final balance targets.
