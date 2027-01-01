@@ -48,7 +48,7 @@ data class BatchScenarioSummary(
     val averageBankruptcies: Double,
     val averageMarketEvents: Double,
     val averageUnsoldInventory: Double,
-    val averagePlayerForecastError: Double
+    val averagePlayerForecastErrorRate: Double
 )
 
 data class BatchExperimentResult(
@@ -100,12 +100,14 @@ class BatchSimulationRunner(
                         averageBankruptcies = results.map { it.totalBankruptcies.toDouble() }.average(),
                         averageMarketEvents = results.map { it.totalMarketEvents.toDouble() }.average(),
                         averageUnsoldInventory = finalSnapshots.map { it.industryInventory.toDouble() }.average(),
-                        averagePlayerForecastError = results.map { result ->
-                            result.history.mapNotNull { snapshot ->
-                                snapshot.companies.firstOrNull { it.isPlayer }
-                            }.map { company ->
-                                kotlin.math.abs(company.forecastDemand - company.actualDemand).toDouble()
-                            }.average()
+                        averagePlayerForecastErrorRate = results.map { result ->
+                            val errors = result.history.flatMap { it.companies }
+                                .filter { it.isPlayer && it.isActive && it.actualDemand > 0 }
+                                .map { company ->
+                                    kotlin.math.abs(company.forecastDemand - company.actualDemand).toDouble() /
+                                        company.actualDemand
+                                }
+                            errors.average().takeIf { it.isFinite() } ?: 1.0
                         }.average()
                     )
                 }
