@@ -547,3 +547,14 @@ Batch-отчёты группируются по стратегии и архе�
 
 
 Уровень платного исследования рынка создаёт отдельную повторяющуюся статью расходов. Квартальный бюджет должен явно содержать стоимость выбранного уровня исследования; эта сумма включается в общий денежный лимит и в накопленные годовые расходы. Её нельзя считать частью бюджета разработки продукта или пропускать при проверке ликвидности.
+
+
+## First execution of approved management plans
+
+Approved player quarter plans are now accepted by `SimulationConfig` and executed at the quarter boundary. In the current prototype, direct executable choices are price multiplier, production units, marketing allocation and the selected recurring market-research tier. The plan and its approval metadata are stored with that quarter's company report so planned values can be compared with actual price, output, sales, inventory and cash.
+
+The plan's annual market segment must match the player's existing product segment. Strategic repositioning is not emulated by simply changing a segment enum because product quality, cost structure, model and accumulated specialization are segment-specific. R&D and capital investment allocations must remain zero until their corresponding engineering and factory systems can execute them. The target inventory remains an explicit target metric; actual planned production is the direct production command.
+
+If no plan is scheduled for a quarter, the prototype retains the old automatic price, production and marketing logic. Once a plan changes the research tier, that tier and its recurring subscription cost persist for later quarters. In a quarter with an explicit plan, the player price is used as submitted; director price-response modifiers and the old automatic inventory adjustment are not stacked on top.
+
+Plan validation includes actual year-to-date marketing and market-research spending, including automatic spending from earlier quarters before the first submitted plan. Invalid submissions stop the simulation with explicit validation errors. The current integration is player-only: AI policy migration, director proposal generation, and approval UI remain separate tasks; AI companies continue to use their existing seeded management policies in this prototype.

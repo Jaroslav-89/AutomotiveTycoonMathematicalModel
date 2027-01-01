@@ -602,3 +602,29 @@ CI должен подтвердить `:simulation-core:test`, `:simulation-run
 Новый `ManagementPlansTest` покрывает валидный план, одинаковые правила исполнения для ручного/директорского/AI источника, принятие/редактирование/отклонение предложения, годовые лимиты с учётом расходов с начала года и recurring research cost, недоступную мощность, диапазон цены, нехватку денег, предупреждение о резерве, несовпадение периода, отрицательные расходы и некорректные approval metadata.
 
 CI должен подтвердить JVM-тесты, runner tests, сценарные матрицы и Android debug APK; до завершения workflow результат не считать прошедшим.
+
+
+## Player management plan execution — first engine integration
+
+Branch: `feature/management-plan-engine`, based on Draft PR #9 (`feature/management-plan-core`).
+
+The simulation config can now accept chronologically ordered `playerApprovedManagementPlans`. At the beginning of each matching quarter, the engine calls `ManagementPlanExecutor.prepareExecution` with the player's current cash, currently available capacity, current product segment and year-to-date management spending. Invalid plans stop the run with explicit validation codes; they are never silently replaced by automatic decisions.
+
+The first executable slice connects:
+- the submitted price multiplier to the player's transaction price without stacking the old automatic price adjustment on top;
+- submitted production units to planned production, still subject to surprise supply disruptions during the quarter;
+- the plan's marketing allocation and selected market-research tier to actual quarterly expenses;
+- the market-research tier to subsequent forecast accuracy and recurring subscription costs;
+- actual quarterly marketing/research expenses to the year-to-date ledger used by later plan validation.
+
+Every player quarter that used an approved plan retains an immutable `ManagementPlanQuarterSnapshot` with period, approval source/proposal metadata, planned price, planned production, target inventory and budget allocation. `CompanyQuarterResult.price` and the ordinary actual production/sales/cash fields support plan-versus-actual review. Empty plan schedules keep the legacy automated path.
+
+Prototype boundaries are explicit. The current one-product simulation cannot execute a strategic segment pivot, product R&D spending or capital investment into plants/capacity. Such commands are validation errors rather than no-op expenses. A target inventory is recorded as a KPI while planned production remains the executable quantity. AI competitors still use their current seeded policies; migration of AI decision formation into generated `AI_POLICY` plans is a follow-up slice. Director proposal generation and the player-facing approval/edit/reject UI are also not connected yet.
+
+Tests cover plan-driven price/production/expenses/reporting, year-to-date annual-budget enforcement including earlier automatic quarters, unsupported spending rejection, and invalid plan schedules. CI status for this branch must be checked against its exact head commit before considering the integration validated.
+
+Next:
+1. Add deterministic director proposal generation from the seven existing archetypes and use the same approved-plan contracts.
+2. Route AI competitor operating decisions through the same validator/executor without changing their policy outcomes accidentally.
+3. Add Simulation Lab controls and plan-versus-actual presentation.
+4. Introduce product strategy pivots, engineering-project budgets and capacity investment only alongside their real economic subsystems.

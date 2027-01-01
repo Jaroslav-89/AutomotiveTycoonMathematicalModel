@@ -126,7 +126,9 @@ data class SimulationConfig(
     val blackSwanProbabilityPerYear: Double = 0.30,
     val startingPlayerCash: Double = 250_000_000.0,
     /** Chronological director replacements for the player company. */
-    val playerDirectorAppointments: List<DirectorAppointment> = emptyList()
+    val playerDirectorAppointments: List<DirectorAppointment> = emptyList(),
+    /** Optional, explicitly approved quarter plans for the player company. */
+    val playerApprovedManagementPlans: List<ApprovedManagementPlan> = emptyList()
 ) {
     init {
         require(years in 1..200) { "years must be between 1 and 200" }
@@ -152,6 +154,27 @@ data class SimulationConfig(
         }
         require(appointmentPeriods.distinct().size == appointmentPeriods.size) {
             "Only one director appointment can be scheduled per quarter."
+        }
+
+        val managementPeriodKeys = playerApprovedManagementPlans.map {
+            (it.quarterlyPlan.period.year - 1) * 4 + it.quarterlyPlan.period.quarter
+        }
+        require(playerApprovedManagementPlans.all {
+            it.quarterlyPlan.period.year in 1..years &&
+                it.annualPlan.year == it.quarterlyPlan.period.year
+        }) {
+            "Management plans must use matching annual/quarterly years inside the simulation horizon."
+        }
+        require(managementPeriodKeys == managementPeriodKeys.sorted()) {
+            "Player management plans must be ordered chronologically."
+        }
+        require(managementPeriodKeys.distinct().size == managementPeriodKeys.size) {
+            "Only one approved player management plan can be scheduled per quarter."
+        }
+        require(playerApprovedManagementPlans.groupBy { it.annualPlan.year }.values.all { annualPlans ->
+            annualPlans.map { it.annualPlan }.distinct().size == 1
+        }) {
+            "All quarterly plans in one year must use the same approved annual plan."
         }
     }
 }
@@ -200,7 +223,11 @@ data class CompanyQuarterResult(
     val brandLoyalty: Double = brandStrength,
     val brandLoyaltyBySegment: Map<MarketSegment, Double> = emptyMap(),
     val directorArchetype: DirectorArchetype = DirectorArchetype.BALANCED,
-    val directorTraits: DirectorTraits = directorArchetype.traits
+    val directorTraits: DirectorTraits = directorArchetype.traits,
+    /** Actual transaction price used for this quarter. */
+    val price: Double = 0.0,
+    /** Approved player orders, when the quarter used an explicit management plan. */
+    val managementPlan: ManagementPlanQuarterSnapshot? = null
 )
 
 data class MarketEventSnapshot(

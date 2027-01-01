@@ -35,6 +35,7 @@ class SimulationEngine {
         var directorArchetype: DirectorArchetype,
         var directorTraits: DirectorTraits,
         var forecastAccuracy: Double,
+        var marketResearchLevel: MarketResearchLevel = MarketResearchLevel.ADVANCED,
         var inventory: Int = 0,
         var modelAgeQuarters: Int = 0,
         var modelRefreshCount: Int = 0,
@@ -148,6 +149,7 @@ class SimulationEngine {
             directorTraits = config.playerDirector.traits,
             researchAccuracy = config.playerResearchLevel.forecastAccuracy
         )
+        companies.first().marketResearchLevel = config.playerResearchLevel
 
         // Rotate the competitor sequence around the player's chosen segment.
         // With ten starting companies this creates at least two suppliers in
@@ -182,6 +184,7 @@ class SimulationEngine {
         }
 
         val history = mutableListOf<QuarterSnapshot>()
+        val yearToDateManagementSpending = mutableMapOf<Int, ManagementSpending>()
 
         repeat(config.years * 4) { turnIndex ->
             val year = turnIndex / 4 + 1
@@ -207,6 +210,33 @@ class SimulationEngine {
                 }
 
             val activeAtStart = companies.filter { it.active }
+            val playerManagementOrdersByCompany = mutableMapOf<String, ExecutableManagementOrders>()
+            val activePlayer = activeAtStart.firstOrNull { it.isPlayer }
+            val approvedPlan = config.playerApprovedManagementPlans.firstOrNull {
+                it.quarterlyPlan.period == PlanningPeriod(year, quarter)
+            }
+            if (activePlayer != null && approvedPlan != null) {
+                val knownCapacity = (
+                    activePlayer.capacity * eventSupplyMultiplier(activeEvent)
+                ).toInt().coerceAtLeast(0)
+                val context = ManagementPlanContext(
+                    period = PlanningPeriod(year, quarter),
+                    currentCash = activePlayer.cash,
+                    availableProductionCapacity = knownCapacity,
+                    yearToDateSpending = yearToDateManagementSpending[year] ?: ManagementSpending(),
+                    currentFocus = activePlayer.focus
+                )
+                val execution = ManagementPlanExecutor.prepareExecution(approvedPlan, context)
+                require(execution.isExecutable) {
+                    "Player management plan for year $year quarter $quarter is invalid: " +
+                        execution.validation.errors.joinToString { it.code.name }
+                }
+                val orders = requireNotNull(execution.orders)
+                playerManagementOrdersByCompany[activePlayer.id] = orders
+                activePlayer.priceMultiplier = orders.priceMultiplier
+                activePlayer.marketResearchLevel = orders.marketResearchLevel
+                activePlayer.forecastAccuracy = orders.marketResearchLevel.forecastAccuracy
+            }
 
             // Product age advances before this quarter's offer attractiveness is
             // calculated. A refresh is funded only when the firm can protect a
@@ -219,20 +249,27 @@ class SimulationEngine {
             // High stock forces more aggressive discounts; low stock permits
             // modest price recovery, but prices remain bounded around positioning.
             for (company in activeAtStart) {
-                val targetPrice = company.focus.referencePrice * company.priceMultiplier
-                val inventoryPressure = company.inventory.toDouble() /
-                    company.capacity.coerceAtLeast(1)
-                val basePriceAdjustment = when {
-                    inventoryPressure > 0.85 -> -0.045
-                    inventoryPressure > 0.55 -> -0.028
-                    inventoryPressure > 0.25 -> -0.012
-                    else -> 0.004
+                val approvedOrders = playerManagementOrdersByCompany[company.id]
+                if (approvedOrders != null) {
+                    // An explicit player price is used as submitted; no director/automatic
+                    // inventory correction is layered on top of the approved decision.
+                    company.price = company.focus.referencePrice * approvedOrders.priceMultiplier
+                } else {
+                    val targetPrice = company.focus.referencePrice * company.priceMultiplier
+                    val inventoryPressure = company.inventory.toDouble() /
+                        company.capacity.coerceAtLeast(1)
+                    val basePriceAdjustment = when {
+                        inventoryPressure > 0.85 -> -0.045
+                        inventoryPressure > 0.55 -> -0.028
+                        inventoryPressure > 0.25 -> -0.012
+                        else -> 0.004
+                    }
+                    val priceAdjustment = basePriceAdjustment *
+                        DirectorEconomy.priceResponseMultiplier(company.directorTraits)
+                    company.price = (
+                        company.price * (1.0 + priceAdjustment + random.nextDouble(-0.005, 0.005))
+                    ).coerceIn(targetPrice * 0.55, targetPrice * 1.65)
                 }
-                val priceAdjustment = basePriceAdjustment *
-                    DirectorEconomy.priceResponseMultiplier(company.directorTraits)
-                company.price = (
-                    company.price * (1.0 + priceAdjustment + random.nextDouble(-0.005, 0.005))
-                ).coerceIn(targetPrice * 0.55, targetPrice * 1.65)
             }
 
             // 2) Estimate how current offers would divide the previous quarter's
@@ -287,7 +324,9 @@ class SimulationEngine {
                 val desiredProduction = (
                     forecastDemand + targetInventory - company.inventory
                 ).toInt().coerceAtLeast(0)
-                val plannedProduction = desiredProduction.coerceAtMost(knownCapacity)
+                val approvedOrders = playerManagementOrdersByCompany[company.id]
+                val plannedProduction = approvedOrders?.plannedProductionUnits
+                    ?: desiredProduction.coerceAtMost(knownCapacity)
 
                 CompanyForecast(
                     company = company,
@@ -485,11 +524,21 @@ class SimulationEngine {
                 val fixedCosts = (5_800_000.0 + company.capacity * 165.0) *
                     company.focus.fixedOverheadMultiplier *
                     DirectorEconomy.fixedCostMultiplier(company.directorTraits)
-                val marketingCosts = 750_000.0 + company.brand.awareness * 850_000.0
+                val approvedOrders = playerManagementOrdersByCompany[company.id]
+                val marketingCosts = approvedOrders?.spending?.marketing
+                    ?: (750_000.0 + company.brand.awareness * 850_000.0)
                 val researchExpense = if (company.isPlayer) {
-                    config.playerResearchLevel.quarterlyCost
+                    approvedOrders?.spending?.marketResearch
+                        ?: company.marketResearchLevel.quarterlyCost
                 } else {
                     250_000.0 + company.forecastAccuracy * 950_000.0
+                }
+                if (company.isPlayer) {
+                    val yearSpend = yearToDateManagementSpending[year] ?: ManagementSpending()
+                    yearToDateManagementSpending[year] = yearSpend.copy(
+                        marketing = yearSpend.marketing + marketingCosts,
+                        marketResearch = yearSpend.marketResearch + researchExpense
+                    )
                 }
                 val storageCosts = company.inventory * company.price *
                     effectiveCostRatio * inputCostIndex * 0.008
@@ -565,7 +614,9 @@ class SimulationEngine {
                     brandLoyalty = company.brand.loyalty(company.focus),
                     brandLoyaltyBySegment = company.brand.loyaltyBySegment,
                     directorArchetype = company.directorArchetype,
-                    directorTraits = company.directorTraits
+                    directorTraits = company.directorTraits,
+                    price = company.price,
+                    managementPlan = playerManagementOrdersByCompany[company.id]?.toQuarterSnapshot()
                 )
             }
 
@@ -625,7 +676,8 @@ class SimulationEngine {
                         inventory = company.inventory,
                         isActive = company.active,
                         focus = company.focus,
-                        cash = company.cash
+                        cash = company.cash,
+                        price = company.price
                     )
                 } else {
                     CompanyQuarterResult(

@@ -449,4 +449,180 @@ class SimulationEngineTest {
         val error = runCatching { SimulationConfig(years = 0) }.exceptionOrNull()
         assertTrue(error is IllegalArgumentException)
     }
+
+    @Test
+    fun `approved quarterly plan controls player price production spending and is reported`() {
+        val annualPlan = AnnualManagementPlan(
+            year = 1,
+            strategicFocus = MarketSegment.ECONOMY,
+            marketResearchLevel = MarketResearchLevel.BASIC,
+            annualSpendingLimits = ManagementSpending(
+                marketing = 2_500_000.0,
+                marketResearch = 1_000_000.0
+            ),
+            minimumCashReserve = 50_000_000.0
+        )
+        val quarterlyPlan = QuarterlyOperatingPlan(
+            period = PlanningPeriod(1, 1),
+            priceMultiplier = 1.10,
+            plannedProductionUnits = 2_300,
+            targetInventoryUnits = 700,
+            plannedSpending = ManagementSpending(
+                marketing = 1_250_000.0,
+                marketResearch = MarketResearchLevel.BASIC.quarterlyCost
+            )
+        )
+        val approvedPlan = ApprovedManagementPlan(
+            annualPlan = annualPlan,
+            quarterlyPlan = quarterlyPlan,
+            approval = ManagementPlanApproval(ManagementPlanSource.PLAYER_MANUAL)
+        )
+
+        val result = SimulationEngine().run(
+            SimulationConfig(
+                years = 1,
+                startingCompanies = 6,
+                annualEntryProbability = 0.0,
+                blackSwanProbabilityPerYear = 0.0,
+                playerStrategy = StrategyProfile.MASS_MARKET,
+                playerResearchLevel = MarketResearchLevel.NONE,
+                startingPlayerCash = 500_000_000.0,
+                randomSeed = 45L,
+                playerApprovedManagementPlans = listOf(approvedPlan)
+            )
+        )
+        val player = result.history.first().companies.first { it.isPlayer }
+
+        assertEquals(2_300, player.unitsProduced)
+        assertEquals(MarketSegment.ECONOMY.referencePrice * 1.10, player.price, 0.000001)
+        assertEquals(MarketResearchLevel.BASIC.quarterlyCost, player.researchExpense)
+        assertEquals(1.10, player.managementPlan?.plannedPriceMultiplier)
+        assertEquals(2_300, player.managementPlan?.plannedProductionUnits)
+        assertEquals(700, player.managementPlan?.targetInventoryUnits)
+        assertEquals(1_250_000.0, player.managementPlan?.plannedSpending?.marketing)
+        assertEquals(ManagementPlanSource.PLAYER_MANUAL, player.managementPlan?.approval?.source)
+    }
+
+    @Test
+    fun `annual plan budget includes actual spending from earlier unplanned quarters`() {
+        val annualPlan = AnnualManagementPlan(
+            year = 1,
+            strategicFocus = MarketSegment.ECONOMY,
+            marketResearchLevel = MarketResearchLevel.BASIC,
+            annualSpendingLimits = ManagementSpending(
+                marketing = 1_500_000.0,
+                marketResearch = 500_000.0
+            ),
+            minimumCashReserve = 25_000_000.0
+        )
+        fun approvedQuarter(quarter: Int, marketing: Double) = ApprovedManagementPlan(
+            annualPlan = annualPlan,
+            quarterlyPlan = QuarterlyOperatingPlan(
+                period = PlanningPeriod(1, quarter),
+                priceMultiplier = 0.90,
+                plannedProductionUnits = 2_000,
+                targetInventoryUnits = 500,
+                plannedSpending = ManagementSpending(
+                    marketing = marketing,
+                    marketResearch = MarketResearchLevel.BASIC.quarterlyCost
+                )
+            ),
+            approval = ManagementPlanApproval(ManagementPlanSource.PLAYER_MANUAL)
+        )
+        val config = SimulationConfig(
+            years = 1,
+            startingCompanies = 6,
+            annualEntryProbability = 0.0,
+            blackSwanProbabilityPerYear = 0.0,
+            playerResearchLevel = MarketResearchLevel.NONE,
+            startingPlayerCash = 500_000_000.0,
+            randomSeed = 46L,
+            playerApprovedManagementPlans = listOf(
+                approvedQuarter(1, 1_000_000.0),
+                approvedQuarter(2, 750_000.0)
+            )
+        )
+
+        val error = runCatching { SimulationEngine().run(config) }.exceptionOrNull()
+        assertTrue(error is IllegalArgumentException)
+        assertTrue(error?.message.orEmpty().contains(PlanIssueCode.ANNUAL_BUDGET_EXCEEDED.name))
+    }
+
+    @Test
+    fun `unsupported R and D and capital spending are rejected instead of silently charged`() {
+        val annualPlan = AnnualManagementPlan(
+            year = 1,
+            strategicFocus = MarketSegment.ECONOMY,
+            marketResearchLevel = MarketResearchLevel.NONE,
+            annualSpendingLimits = ManagementSpending(
+                researchAndDevelopment = 1_000_000.0,
+                capitalInvestment = 1_000_000.0
+            ),
+            minimumCashReserve = 0.0
+        )
+        val approvedPlan = ApprovedManagementPlan(
+            annualPlan = annualPlan,
+            quarterlyPlan = QuarterlyOperatingPlan(
+                period = PlanningPeriod(1, 1),
+                priceMultiplier = 0.90,
+                plannedProductionUnits = 2_000,
+                targetInventoryUnits = 500,
+                plannedSpending = ManagementSpending(
+                    researchAndDevelopment = 100_000.0,
+                    capitalInvestment = 100_000.0
+                )
+            ),
+            approval = ManagementPlanApproval(ManagementPlanSource.PLAYER_MANUAL)
+        )
+        val error = runCatching {
+            SimulationEngine().run(
+                SimulationConfig(
+                    years = 1,
+                    playerResearchLevel = MarketResearchLevel.NONE,
+                    playerApprovedManagementPlans = listOf(approvedPlan)
+                )
+            )
+        }.exceptionOrNull()
+
+        assertTrue(error is IllegalArgumentException)
+        assertTrue(error?.message.orEmpty().contains(PlanIssueCode.UNSUPPORTED_SPENDING_CATEGORY.name))
+    }
+
+    @Test
+    fun `management plan schedule rejects duplicate periods and inconsistent annual plans`() {
+        val annualPlan = AnnualManagementPlan(
+            year = 1,
+            strategicFocus = MarketSegment.ECONOMY,
+            marketResearchLevel = MarketResearchLevel.NONE,
+            annualSpendingLimits = ManagementSpending(),
+            minimumCashReserve = 0.0
+        )
+        fun approvedQuarter(quarter: Int, plan: AnnualManagementPlan = annualPlan) =
+            ApprovedManagementPlan(
+                annualPlan = plan,
+                quarterlyPlan = QuarterlyOperatingPlan(
+                    period = PlanningPeriod(1, quarter),
+                    priceMultiplier = 0.90,
+                    plannedProductionUnits = 1_000,
+                    targetInventoryUnits = 0,
+                    plannedSpending = ManagementSpending()
+                ),
+                approval = ManagementPlanApproval(ManagementPlanSource.PLAYER_MANUAL)
+            )
+        val duplicate = runCatching {
+            SimulationConfig(playerApprovedManagementPlans = listOf(
+                approvedQuarter(1), approvedQuarter(1)
+            ))
+        }.exceptionOrNull()
+        val inconsistentAnnualPlan = runCatching {
+            SimulationConfig(playerApprovedManagementPlans = listOf(
+                approvedQuarter(1),
+                approvedQuarter(2, annualPlan.copy(minimumCashReserve = 1_000.0))
+            ))
+        }.exceptionOrNull()
+
+        assertTrue(duplicate is IllegalArgumentException)
+        assertTrue(inconsistentAnnualPlan is IllegalArgumentException)
+    }
+
 }
