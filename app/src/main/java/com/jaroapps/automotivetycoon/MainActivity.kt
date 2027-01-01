@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -182,8 +181,8 @@ private fun SimulationLabScreen() {
                                     SimulationConfig(
                                         years = years.toInt(),
                                         startingCompanies = companyCount.toInt(),
-                                        demandVolatility = volatility,
-                                        annualEntryProbability = entryProbability,
+                                        demandVolatility = volatility.toDouble(),
+                                        annualEntryProbability = entryProbability.toDouble(),
                                         randomSeed = seed,
                                         playerStrategy = strategy
                                     )
