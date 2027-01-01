@@ -310,3 +310,23 @@ The Simulation Lab supports scheduling a replacement during a run and displays t
 The first version switches between existing archetype presets only. No executive hiring/termination fees are modeled until employment contracts and executive compensation exist. This feature changes future management behavior; it does not retroactively grant or remove cash, brand value, product quality or other company state.
 
 Tests cover exact activation boundaries, sequential changes, historical retention, deterministic replay, and invalid/out-of-order/duplicate appointments.
+
+
+## Management plan contracts — first core slice
+
+The first management-plan implementation adds explicit immutable contracts without replacing the existing simulation's automatic decisions yet.
+
+- `ManagementMode` records whether the player's decisions are manual or director-assisted.
+- `PlanningPeriod` uses one-based in-game year/quarter values.
+- `AnnualManagementPlan` contains strategic focus, market-research level, annual spending ceilings and a minimum cash reserve.
+- `QuarterlyOperatingPlan` contains a price multiplier, planned production, target inventory and quarterly spending allocation.
+- `ManagementPlanContext` supplies the current quarter, cash, available production capacity and year-to-date spending.
+- `DecisionProposal` captures the director archetype, proposed annual/quarterly values, rationale and confidence.
+- `DecisionProposalWorkflow` supports accepting unchanged, editing and accepting, or rejecting. A rejected proposal never creates an approved plan.
+- `ApprovedManagementPlan` carries the same plan values with an audit source: player manual, player-approved director proposal or AI policy.
+- `ManagementPlanValidator` reports errors and warnings without silently changing submitted values.
+- `ManagementPlanExecutor.prepareExecution` converts any valid approved plan into `ExecutableManagementOrders`. It does not branch on approval source; source is retained only as audit metadata.
+
+Annual budget validation includes year-to-date plus current-quarter allocations. Production cannot exceed current capacity. The validator rejects negative/non-finite costs, infeasible price multipliers, invalid periods and spending beyond current cash. Falling below the desired cash reserve is a warning rather than an automatic rejection, allowing a player to knowingly accept liquidity risk.
+
+This first slice is deliberately not yet wired into `SimulationEngine.run`: the existing prototype still calculates prices, production and marketing automatically. The new orders establish the shared boundary to be connected in a separate task, after the contract and edge cases are validated. This keeps current benchmark results unchanged.
