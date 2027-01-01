@@ -52,3 +52,8 @@ Batch arguments: `batch <years> <companies> <firstSeed> <seedsPerScenario> <comm
 ## Important
 
 Never treat one successful run as proof of balance. Use fixed seeds, batches of seeds, scenario comparisons, and tests for economic invariants. Update `docs/PROJECT_STATE.md` and relevant design documentation after each task.
+
+
+## Long-term design direction
+
+The current 0.6.3 simulation remains a market/economic prototype. The long-term game design also plans brand loyalty, multi-model portfolios, engineering projects, contract manufacturing, IP licensing, policy-driven AI directors, competitor intelligence, loans, corporate ownership and M&A, subsidiaries, dividends, and motorsport. These systems are documented as future design/architecture work and are not implemented in the current prototype. See [Game Design](docs/GAME_DESIGN.md), [Technical Architecture](docs/TECHNICAL_ARCHITECTURE.md), and [Project State](docs/PROJECT_STATE.md).
