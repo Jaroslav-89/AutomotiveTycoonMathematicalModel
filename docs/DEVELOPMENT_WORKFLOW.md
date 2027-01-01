@@ -44,8 +44,9 @@ Do not silently turn provisional numbers into final rules.
 - Every experiment records config and random seed.
 - The batch runner crosses player strategies, research levels, volatility levels and a fixed seed range.
 - Use identical seed sets when comparing engine versions.
-- Use multiple seeds for balance conclusions.
-- Review the batch CI artifact `batch-summary-25y.csv` and `batch-summary-100y.csv`; do not infer balance from a single seed.
+- Use at least five seeds per scenario cell for management-sensitivity conclusions; smaller samples are exploratory only.
+- Review both scenario summaries and `batch-epochs-*.csv`; the epoch report separates AI-only operating profitability, segment preference, bankruptcies and actual AI focus changes.
+- Do not infer balance from a single seed or treat pooled epoch totals as a controlled causal comparison between configurations.
 - Test short/long, low/high volatility, low/high company entry.
 - Preserve CSV/report outputs when they explain a change.
 - One run is not evidence of balance.
@@ -57,7 +58,7 @@ Keep simulation-core independent from Android. Prefer immutable public results a
 
 ## Standard simulation matrices
 
-The current CI checks a 25-year matrix (360 runs) and a 100-year persistence matrix (216 runs across three volatility levels). Keep the CSV outputs separate and compare the same strategies/research levels. Before calling the economy balanced, inspect whether the relative forecast error decreases with paid research and whether strategic rankings change or converge over the longer horizon.
+The current CI checks a 25-year matrix (360 runs), a 100-year persistence matrix (216 runs across three volatility levels), and a director-management matrix (1,260 runs: 6 strategies × 7 directors × 2 research levels × 3 volatility levels × 5 seeds). The management run also exports a decade-by-segment epoch report. Keep the CSV outputs separate and compare the same strategies/research levels. Before calling the economy balanced, inspect forecast error, actual operating profitability, bankruptcies and AI pivots alongside cash outcomes.
 
 
 ## Stacked feature development

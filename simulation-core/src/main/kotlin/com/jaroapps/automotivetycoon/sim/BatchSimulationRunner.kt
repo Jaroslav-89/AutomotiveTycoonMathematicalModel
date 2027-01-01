@@ -65,9 +65,26 @@ data class BatchScenarioSummary(
     val averagePlayerWorstQuarterlyOperatingProfit: Double
 )
 
+data class BatchEpochSegmentSummary(
+    val epochStartYear: Int,
+    val epochEndYear: Int,
+    val segment: MarketSegment,
+    val aiActiveCompanyQuarters: Int,
+    val aiRevenue: Double,
+    val aiOperatingProfit: Double,
+    val averageAiOperatingProfitPerCompanyQuarter: Double,
+    val aiOperatingMargin: Double,
+    val profitableAiCompanyQuarterRate: Double,
+    val averageMarketPreferenceWeight: Double,
+    val aiPivotsIntoSegment: Int,
+    val aiPivotsOutOfSegment: Int,
+    val aiBankruptcies: Int
+)
+
 data class BatchExperimentResult(
     val config: BatchExperimentConfig,
-    val scenarios: List<BatchScenarioSummary>
+    val scenarios: List<BatchScenarioSummary>,
+    val epochSegments: List<BatchEpochSegmentSummary> = emptyList()
 ) {
     val totalRuns: Int
         get() = scenarios.sumOf { it.runs }
@@ -76,8 +93,31 @@ data class BatchExperimentResult(
 class BatchSimulationRunner(
     private val engine: SimulationEngine = SimulationEngine()
 ) {
+    private data class EpochSegmentKey(
+        val epochStartYear: Int,
+        val segment: MarketSegment
+    )
+
+    private data class PreviousAiCompanyState(
+        val focus: MarketSegment,
+        val isActive: Boolean
+    )
+
+    private class EpochSegmentAccumulator {
+        var aiActiveCompanyQuarters: Int = 0
+        var aiRevenue: Double = 0.0
+        var aiOperatingProfit: Double = 0.0
+        var profitableAiCompanyQuarters: Int = 0
+        var preferenceWeightSum: Double = 0.0
+        var preferenceObservations: Int = 0
+        var aiPivotsIntoSegment: Int = 0
+        var aiPivotsOutOfSegment: Int = 0
+        var aiBankruptcies: Int = 0
+    }
+
     fun run(config: BatchExperimentConfig): BatchExperimentResult {
         val summaries = mutableListOf<BatchScenarioSummary>()
+        val epochAccumulators = mutableMapOf<EpochSegmentKey, EpochSegmentAccumulator>()
 
         for (strategy in config.strategies) {
             for (director in config.directors) {
@@ -98,6 +138,10 @@ class BatchSimulationRunner(
                                 blackSwanProbabilityPerYear = config.blackSwanProbabilityPerYear
                             )
                         )
+                    }
+
+                    results.forEach { result ->
+                        accumulateEpochSegments(result, epochAccumulators)
                     }
 
                     val finalSnapshots = results.map { it.history.last() }
@@ -162,7 +206,99 @@ class BatchSimulationRunner(
             }
         }
 
-        return BatchExperimentResult(config, summaries)
+        val epochSegments = epochAccumulators.entries
+            .sortedWith(
+                compareBy<Map.Entry<EpochSegmentKey, EpochSegmentAccumulator>> { it.key.epochStartYear }
+                    .thenBy { it.key.segment.ordinal }
+            )
+            .map { (key, value) ->
+                BatchEpochSegmentSummary(
+                    epochStartYear = key.epochStartYear,
+                    epochEndYear = minOf(key.epochStartYear + 9, config.years),
+                    segment = key.segment,
+                    aiActiveCompanyQuarters = value.aiActiveCompanyQuarters,
+                    aiRevenue = value.aiRevenue,
+                    aiOperatingProfit = value.aiOperatingProfit,
+                    averageAiOperatingProfitPerCompanyQuarter =
+                        if (value.aiActiveCompanyQuarters == 0) 0.0
+                        else value.aiOperatingProfit / value.aiActiveCompanyQuarters,
+                    aiOperatingMargin = if (value.aiRevenue <= 0.0) 0.0
+                        else value.aiOperatingProfit / value.aiRevenue,
+                    profitableAiCompanyQuarterRate =
+                        if (value.aiActiveCompanyQuarters == 0) 0.0
+                        else value.profitableAiCompanyQuarters.toDouble() /
+                            value.aiActiveCompanyQuarters,
+                    averageMarketPreferenceWeight =
+                        if (value.preferenceObservations == 0) 0.0
+                        else value.preferenceWeightSum / value.preferenceObservations,
+                    aiPivotsIntoSegment = value.aiPivotsIntoSegment,
+                    aiPivotsOutOfSegment = value.aiPivotsOutOfSegment,
+                    aiBankruptcies = value.aiBankruptcies
+                )
+            }
+
+        return BatchExperimentResult(config, summaries, epochSegments)
+    }
+
+    /**
+     * Aggregates AI-only operating results by decade and actual operating segment.
+     * Each company-quarter contributes once; player results are excluded so the
+     * player's selected strategy does not distort the industry diagnostics.
+     */
+    private fun accumulateEpochSegments(
+        result: SimulationResult,
+        accumulators: MutableMap<EpochSegmentKey, EpochSegmentAccumulator>
+    ) {
+        val previousCompanies = mutableMapOf<String, PreviousAiCompanyState>()
+
+        for (quarter in result.history) {
+            val epochStartYear = ((quarter.year - 1) / 10) * 10 + 1
+
+            for (segmentResult in quarter.segments) {
+                val accumulator = accumulators.getOrPut(
+                    EpochSegmentKey(epochStartYear, segmentResult.segment)
+                ) { EpochSegmentAccumulator() }
+                accumulator.preferenceWeightSum += segmentResult.preferenceWeight
+                accumulator.preferenceObservations++
+            }
+
+            for (company in quarter.companies) {
+                if (company.isPlayer) continue
+
+                val previous = previousCompanies[company.companyId]
+                if (previous != null && previous.focus != company.focus) {
+                    accumulators.getOrPut(
+                        EpochSegmentKey(epochStartYear, previous.focus)
+                    ) { EpochSegmentAccumulator() }.aiPivotsOutOfSegment++
+                    accumulators.getOrPut(
+                        EpochSegmentKey(epochStartYear, company.focus)
+                    ) { EpochSegmentAccumulator() }.aiPivotsIntoSegment++
+                }
+
+                if (previous?.isActive == true && !company.isActive) {
+                    accumulators.getOrPut(
+                        EpochSegmentKey(epochStartYear, previous.focus)
+                    ) { EpochSegmentAccumulator() }.aiBankruptcies++
+                }
+
+                if (company.operatedThisQuarter) {
+                    val accumulator = accumulators.getOrPut(
+                        EpochSegmentKey(epochStartYear, company.operatingSegment)
+                    ) { EpochSegmentAccumulator() }
+                    accumulator.aiActiveCompanyQuarters++
+                    accumulator.aiRevenue += company.revenue
+                    accumulator.aiOperatingProfit += company.operatingProfit
+                    if (company.operatingProfit > 0.0) {
+                        accumulator.profitableAiCompanyQuarters++
+                    }
+                }
+
+                previousCompanies[company.companyId] = PreviousAiCompanyState(
+                    focus = company.focus,
+                    isActive = company.isActive
+                )
+            }
+        }
     }
 
     private fun median(values: List<Double>): Double {

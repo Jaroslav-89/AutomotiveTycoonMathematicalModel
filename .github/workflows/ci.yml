@@ -44,7 +44,7 @@ jobs:
         run: gradle :simulation-runner:run --args="batch 100 10 1001 3 0.05,0.25,0.45 0.30 batch-summary-100y.csv"
 
       - name: Run director management sensitivity matrix
-        run: gradle :simulation-runner:run --args="batch 100 10 2001 2 0.05,0.25,0.45 0.30 batch-summary-management-100y.csv BALANCED,FINANCIAL_STEWARD,MARKET_ADAPTER,PRODUCT_VISIONARY,AGGRESSIVE_EXPANSIONIST,RECKLESS_PROMOTER,TURNAROUND_SPECIALIST NONE,ADVANCED"
+        run: gradle :simulation-runner:run --args="batch 100 10 2001 5 0.05,0.25,0.45 0.30 batch-summary-management-100y.csv BALANCED,FINANCIAL_STEWARD,MARKET_ADAPTER,PRODUCT_VISIONARY,AGGRESSIVE_EXPANSIONIST,RECKLESS_PROMOTER,TURNAROUND_SPECIALIST NONE,ADVANCED batch-epochs-management-100y.csv"
 
       - name: Build Android debug APK
         run: gradle :app:assembleDebug
@@ -59,3 +59,4 @@ jobs:
             batch-summary-25y.csv
             batch-summary-100y.csv
             batch-summary-management-100y.csv
+            batch-epochs-management-100y.csv

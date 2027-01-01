@@ -24,6 +24,7 @@ Android Jetpack Compose. На первом этапе — исследовате
 ## Data flow
 
 Scenario config → SimulationEngine → immutable SimulationResult → Android UI / CLI report.
+BatchSimulationRunner aggregates scenario outcomes and AI-only decade/segment diagnostics from the same quarter snapshots. The epoch report pairs actual operating profitability with preference weights, AI focus changes and segment-attributed bankruptcies.
 
 Каждый вызов создаёт новое изолированное состояние и собственный seeded random generator. Одинаковые config + seed + версия engine должны давать одинаковые результаты.
 
@@ -33,11 +34,11 @@ Scenario config → SimulationEngine → immutable SimulationResult → Android 
 
 Prototype market state includes a macro purchasing-power index, persistent segment preference weights, and an optional time-limited market event. Event families include recession, fuel-price shock, supply-chain crisis, export boom, consumer boom, and sports trend. Forecast accuracy depends on `MarketResearchLevel`; the production plan is based on a noisy estimate rather than the realized demand.
 
-Компания содержит ID, имя, флаг игрока, фокус-сегмент, деньги, бренд, цену, качество, себестоимость, мощность, склад, статус и историю финансов.
+Компания содержит ID, имя, флаг игрока, фокус-сегмент, деньги, бренд, цену, качество, себестоимость, мощность, склад, статус и историю финансов. CompanyQuarterResult отдельно отмечает факт реальной торговли в квартале и operatingSegment, который принёс P&L; focus при этом может уже отражать стратегию после решения о pivot в конце квартала.
 
 Квартальный снимок содержит год/квартал, спрос и неудовлетворённый спрос по сегментам, индекс покупательской способности, событие рынка, число активных компаний, новые фирмы/банкротства, денежные остатки игрока и действующей отрасли, складские запасы и показатели каждой компании.
 
-`BatchSimulationRunner` агрегирует по сценариям долю банкротств игрока, медианные денежные остатки, среднее число активных компаний/входов/банкротств/событий и средний объём запасов.
+`BatchSimulationRunner` агрегирует по сценариям долю банкротств игрока, медианные денежные остатки, среднее число активных компаний/входов/банкротств/событий и средний объём запасов. Дополнительно он группирует AI-only operating profit, маржу, долю прибыльных company-quarters, preference weight, pivots и банкротства по десятилетиям и сегментам.
 
 Это временный набор сущностей. Позже отдельно вводятся долг, активы, акции, несколько моделей, бренды и R&D-проекты.
 

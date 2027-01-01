@@ -496,3 +496,83 @@ CI run #53155686735 завершился SUCCESS на commit `8c77602d88f89bdf9d
 Run: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53155686735.
 
 Эти стресс-тесты закрепляют два важных правила: хороший директор не может отменить недостаточность капитала, а временный плохой квартал/просадка не должна автоматически означать банкротство.
+
+
+## Расширенная матрица управления и AI-прибыльность по десятилетиям — PR #6
+
+Новый исследовательский срез увеличивает матрицу director sensitivity до пяти seed в каждой ячейке. Плановая размерность:
+- 6 стратегий × 7 архетипов директора × 2 research × 3 volatility × 5 seed;
+- 252 сценарные ячейки, 1,260 запусков по 100 лет;
+- seed 2001–2005 (первые два seed совпадают с исходной матрицей, добавляются 2003–2005).
+
+Вместе с обычным management summary формируется второй CSV с агрегатами по десятилетию (годы 1–10, 11–20 и т.д.) и одному из пяти сегментов. Показатели:
+- число реально торговавших AI company-quarters, выручка и operating profit;
+- operating profit на AI company-quarter и operating margin;
+- доля AI company-quarters с положительной operating profit;
+- средняя доля сегмента в рыночных предпочтениях;
+- количество переходов AI в/из сегмента и банкротств AI-компаний, атрибутированных последнему действующему сегменту.
+
+Игрок не включается в этот отраслевой отчёт. `operatingSegment` записывается вместе с фактическим P&L до возможного стратегического pivot в конце квартала, тогда как `focus` в снимке отражает текущую стратегию после решения. Не торговавшие компании не попадают в знаменатель прибыльности.
+
+**Статус проверки на момент фиксации:** CI run #124 находится в процессе, JVM tests ещё выполняются; расширенная матрица пока не завершилась и CSV-результаты не анализировались. Поэтому никаких выводов о фактических прибыльных сегментах/эпохах на этом этапе не делаем.
+
+Важная методологическая оговорка: epoch CSV объединяет AI наблюдения по всей матрице из 1,260 запусков и поэтому является диагностикой смешанной отраслевой выборки. Он помогает увидеть, совпадают ли пики рыночных предпочтений с фактической прибыльностью сегментов и где AI меняет фокус, но не изолирует влияние конкретного архетипа директора или стратегии игрока. Для причинных выводов потребуются дополнительные разрезы матрицы и больше seed.
+
+
+## Результаты расширенной 5-seed management matrix и AI epoch report — CI #124
+
+CI #124 завершился SUCCESS на code commit `fd05a327629a656468ca8b592febe13b32b4ec01`: JVM tests, 25-year 360 runs, 100-year 216 runs, management 1,260 runs, Android debug APK и artifact upload — PASS.  
+Run: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53159621048  
+Artifact ID `18409298128`; management summary (252 ячейки × 5 seed) и epoch report (50 строк), seed range 2001–2005. Documentation follow-up CI #125 также завершился SUCCESS: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53159864223.
+
+### Player outcomes
+
+| Strategy profile | Runs | Player bankruptcies | Rate | Median of cell-median cash, $bn | Mean drawdown |
+|---|---:|---:|---:|---:|---:|
+| MASS_MARKET | 210 | 29 | 13.8% | 1.36 | 31.7% |
+| FAMILY | 210 | 29 | 13.8% | 2.45 | 25.0% |
+| SUV | 210 | 30 | 14.3% | 2.30 | 36.7% |
+| SPORT | 210 | 87 | 41.4% | 0.83 | 62.1% |
+| PREMIUM | 210 | 110 | 52.4% | 0.80 | 70.6% |
+| NICHE | 210 | 37 | 17.6% | 3.51 | 33.2% |
+
+Every profile has both survivors and bankruptcies across director/research/volatility conditions. Premium and Sport are the most fragile; the player Premium profile has the highest bankruptcy share and largest mean drawdown. Median cash is the median of 42 scenario-cell medians for that profile, not a pooled median of individual runs.
+
+### Director outcomes
+
+| Director | Runs | Bankruptcies | Rate | Median of cell-median cash, $bn | Mean drawdown |
+|---|---:|---:|---:|---:|---:|
+| BALANCED | 180 | 19 | 10.6% | 2.33 | 36.5% |
+| FINANCIAL_STEWARD | 180 | 0 | 0.0% | 5.00 | 12.5% |
+| MARKET_ADAPTER | 180 | 13 | 7.2% | 2.42 | 32.0% |
+| PRODUCT_VISIONARY | 180 | 51 | 28.3% | 1.21 | 49.3% |
+| AGGRESSIVE_EXPANSIONIST | 180 | 63 | 35.0% | 0.98 | 60.9% |
+| RECKLESS_PROMOTER | 180 | 176 | 97.8% | approx. 0 | 100.4% |
+| TURNAROUND_SPECIALIST | 180 | 0 | 0.0% | 5.19 | 11.0% |
+
+RECKLESS_PROMOTER survives in 4 of 180 runs (one in each of four NONE-research cells: FAMILY at volatility 0.25 and MASS_MARKET at 0.05/0.25/0.45); each of those cells still has 4 bankruptcies out of 5 runs. The earlier 100% result was therefore a small-sample extreme, not an absolute deterministic outcome. FINANCIAL_STEWARD and TURNAROUND_SPECIALIST have no player bankruptcies in the standard matrix, but the separate low-capital stress test still shows that financial discipline cannot rescue a structurally underfunded company.
+
+Advanced research reduces mean player forecast error from about 39.7% (NONE) to 20.1% (ADVANCED) in this matrix, but the bankruptcy rates remain similar: 24.8% versus 26.3%. Across volatility levels, player bankruptcies are 108/420 (0.05), 110/420 (0.25) and 104/420 (0.45); this is not a monotonic trend, and the pooled result should not be read as proof that volatility is irrelevant.
+
+### Actual AI operating profitability by epoch
+
+The epoch report excludes the player, uses only company-quarters where AI firms actually traded, and attributes P&L to the operating segment for that quarter. The report pools all 1,260 runs: 4,742,052 AI company-quarters, 32,913 AI bankruptcies, and 190,290 AI focus pivots into and 190,290 out of segments.
+
+| Epoch | Best segment by operating profit per AI company-quarter | Profit per company-quarter | Margin of leading segment |
+|---|---|---:|---:|
+| 1–10 | SUV | $8.53m | 5.19% |
+| 11–20 | SUV | $9.66m | 7.27% |
+| 21–30 | PREMIUM | $9.09m | 4.59% |
+| 31–40 | PREMIUM | $5.98m | 3.45% |
+| 41–50 | PREMIUM | $8.91m | 5.63% |
+| 51–60 | PREMIUM | $7.21m | 4.49% |
+| 61–70 | PREMIUM | $7.94m | 5.31% |
+| 71–80 | PREMIUM | $5.21m | 3.79% |
+| 81–90 | PREMIUM | $7.49m | 5.32% |
+| 91–100 | PREMIUM | $5.40m | 4.19% |
+
+Across the entire pooled sample, PREMIUM averages $7.13m operating profit per AI company-quarter, a 4.3% combined operating margin and a 67.3% profitable company-quarter share. FAMILY has the highest combined margin (5.4%) at $4.22m per company-quarter. ECONOMY has the highest average preference weight (29.1%), but the lowest AI operating profit per company-quarter ($1.36m). SUV leads profitability during the first 20 years; PREMIUM leads from year 21 through year 100. Thus the model has an early shift in profit leadership, but a long-lasting PREMIUM advantage afterwards; preference shifts do not yet result in repeated profitability-leader rotation.
+
+Pooled average preference weight is highest for ECONOMY in every decade because each run has a different seeded cycle phase and aggregation smooths these phase differences toward the underlying base preference shares. This is not a measurement of how many individual run-decades each segment leads. The next diagnostic should count preference and profitability leaders within each run/epoch, then stratify results by volatility and external cycle phases.
+
+Do not immediately tune PREMIUM coefficients from this pooled table. Investigate price, cost, refresh, brand and survivor-selection effects first; then use matched per-run comparisons and expanded seed sets.
