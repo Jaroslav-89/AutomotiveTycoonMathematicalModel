@@ -74,3 +74,12 @@ When a substantial feature depends on an unmerged Draft PR, do not branch from a
 - Keep the adapter inputs explicit: segment, buyers, budget, elasticity, offer prices/quality/brand/age, capacities, cash, production orders, input-cost index, demand multiplier and director traits.
 - Keep forecast/AI, macro/random processes, company entry and black-swan events outside the first controlled Q1. They need separate scenarios once the common one-quarter ledger is reconciled.
 - Before marking a Draft PR validated, inspect the complete CI workflow and actual job logs. A completed JVM test step does not mean the later scenario matrices and APK build passed.
+
+
+## Matched reference Q1 — verified adapter and CI
+
+- Review branch: `feature/controlled-quarter-reference-fixture`; Draft PR #11; base PR #6 / pinned source SHA `fbab5fd0707ba4cb573ff11b1a3005f37b82be22`.
+- Current tested code SHA: `fff9a602f2168e93fd7304e4a73238a755e4dd13`; [CI #146 SUCCESS](https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53237394951) passed JVM tests, 25-year matrix, 100-year multi-volatility matrix, director matrix, Android debug APK and artifact upload.
+- [CI #144 SUCCESS](https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53236893458) on `6cc886a...` additionally confirmed that `REFERENCE_MATCHED_Q1` stdout diagnostics are visible in Actions logs.
+- The controlled reference Q1 outputs demand 2,095; truncation allocates 1,047 to each supplier and leaves one buyer unallocated. Each firm produces 1,800, sells 1,047, closes with 753 inventory; revenue USD 18.4272m; production cost USD 28.1952m; fixed costs USD 6.5230875m; storage USD 94,359.936; obsolescence USD 47,179.968; prototype result/cash change -USD 16.432627404m.
+- The fixture explicitly sets marketing and research expenses to zero to isolate shared formulas. Document the mismatch against production SimulationEngine defaults; do not treat it as full engine parity.

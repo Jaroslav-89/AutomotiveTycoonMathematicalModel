@@ -79,3 +79,10 @@ The current development branch adds selectable director archetypes and seven man
 ## Controlled reference Q1 fixture — Draft PR #11
 
 A test-only matched-quarter adapter is being added around the pinned pure market, brand and director formulas. It uses explicit offers, brands, capacities, opening cash, buyer budget/elasticity, fixed production and a fixed exogenous demand multiplier. The adapter does not replace or expose the private-state full SimulationEngine. Its purpose is a controlled reference-stage ledger to compare with the Android game's equivalent Q1 fixture. See docs/PROJECT_STATE.md and docs/MARKET_MODEL_EXPERIMENTS.md.
+
+
+## Controlled matched reference Q1 fixture — Draft PR #11
+
+Draft PR #11 adds a deterministic, test-only quarter adapter over the pinned reference pure stages. The production offer-attractiveness formula is extracted to `MarketEconomy.offerAttractiveness` and reused by `SimulationEngine.calculateSegmentShares`; the matched adapter composes the existing market, brand and director functions with explicit company/market/order inputs. It is not a new production one-quarter API and does not execute the private-state `SimulationEngine.run()`.
+
+The verified Q1 fixture uses two MASS_MARKET / ECONOMY companies, equal USD 17,600 offers, quality 0.62, cost ratio 0.89, capacity 8,775, 3,000 buyers and explicit 1,800-unit output. Reference CI #146 passed on code SHA `fff9a602f2168e93fd7304e4a73238a755e4dd13`; its logs contain the complete per-company Q1 ledger. See `docs/MARKET_MODEL_EXPERIMENTS.md`.

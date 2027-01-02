@@ -593,3 +593,31 @@ The explicit Q1 fixture uses:
 This is a deterministic test adapter around pinned pure stages. It does not claim that SimulationEngine.run(config) accepts these external inputs; the production runner remains stateful/local and years=1 still processes four quarters. The adapter's per-company integer truncation intentionally leaves one of the 2,095 buyers unallocated.
 
 CI #141 is in progress on adapter code SHA b228b6ee375d74efe25ac99cd897bd9ca6223014. JVM tests and the 25-year/100-year matrices have passed; management sensitivity and Android APK steps remain pending. A prior CI #140 failed on the initial default trait reference; this is fixed in b228b6e and CI #141 is testing the current SHA.
+
+
+## Verified matched reference Q1 ledger — Draft PR #11
+
+Pinned reference: `fbab5fd0707ba4cb573ff11b1a3005f37b82be22`. The test adapter is based on the pinned pure stages and emits the following values in CI [#144 SUCCESS](https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53236893458); exact assertions and the full build/test workflow passed in [#146 SUCCESS](https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53237394951) on code SHA `fff9a602f2168e93fd7304e4a73238a755e4dd13`.
+
+| Per-company reference result | Value |
+|---|---:|
+| Offer attractiveness | 1.1591179069781818 |
+| Affordability | 0.6984652160025387 |
+| Potential buyers / realized segment demand | 3,000 / 2,095 |
+| Truncated allocation | 1,047 |
+| Unallocated buyer due to per-company truncation | 1 |
+| Production / sales / closing stock | 1,800 / 1,047 / 753 |
+| Revenue | USD 18,427,200 |
+| Production cash cost | USD 28,195,200 |
+| Unit production cost | USD 15,664 |
+| Fixed overhead | USD 6,523,087.50 |
+| Storage expense | USD 94,359.936 |
+| Obsolescence expense | USD 47,179.968 |
+| Prototype-style operating result | -USD 16,432,627.404 |
+| Simplified prototype cash change | -USD 16,432,627.404 |
+
+Both suppliers have identical inputs, so the reference adapter returns the same row for the player and rival. The game largest-remainder policy instead allocates 1,047 / 1,048 and sells the final buyer; see the linked Android-game PR #25 for its Q1 ledger.
+
+**Explicit fixture override:** marketing and research expenses are zero. This matches the game's no-spend management plan but not the production prototype defaults, which apply recurring base marketing and AI research expenses. The adapter accepts those values as explicit inputs to isolate the shared product/demand/settlement core; it does not claim that `SimulationEngine.run()` would produce these exact full-run expenses.
+
+This is a deterministic one-quarter reference-stage adapter, not the complete prototype runner. Continuous macro cycles, black-swan events, forecast/AI, automatic price adjustment, product refresh, entry/exit and random draw order remain outside this fixture.

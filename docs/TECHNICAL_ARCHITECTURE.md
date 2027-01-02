@@ -234,3 +234,10 @@ The model is not yet a full management game: player director is selected at simu
 The matched-quarter experiment keeps the full SimulationEngine encapsulated. The production offer-score equation has been extracted to MarketEconomy.offerAttractiveness and the existing calculateSegmentShares path calls that helper. This is a pure formula extraction with no state ownership change.
 
 MatchedQuarterReferenceAdapter lives under simulation-core test sources. It consumes explicit company/market/order snapshots and composes the production MarketEconomy, BrandEconomy and DirectorEconomy pure functions to produce a controlled single-quarter reference ledger. It intentionally does not reuse SimulationEngine's private local mutable world, forecast sequence, random consumption or entry/exit handling. Treat it as a source-backed pure-stage adapter for matched testing only, not as the production quarter engine or a serializable SimulationEngine transition API.
+
+
+### Verified Q1 fixture contract
+
+The test-only adapter uses the production `MarketEconomy.offerAttractiveness` helper and composes market affordability, brand initialization/advance, model-age appeal and director cost multipliers. Controlled inputs are explicit and immutable for the quarter. CI #146 validates the Q1 ledger on source SHA `fff9a602f2168e93fd7304e4a73238a755e4dd13`.
+
+The adapter does not invoke SimulationEngine's hidden planning, market-cycle, random-event, price-adjustment, model-refresh, pivot, entry or bankruptcy orchestration. It also overrides recurring prototype marketing/research expense to zero for the shared no-spend fixture. Treat these as explicit exclusions and test inputs, not production-engine parity.
