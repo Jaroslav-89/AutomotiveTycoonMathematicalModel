@@ -18,7 +18,7 @@ internal data class MatchedQuarterCompanyInput(
     val openingInventoryUnits: Int = 0,
     val modelAgeQuarters: Int = 0,
     val specializationExperienceYears: Double = 0.0,
-    val directorTraits: DirectorTraits = NEUTRAL_REFERENCE_TRAITS,
+    val directorTraits: DirectorTraits = MatchedQuarterReferenceAdapter.NEUTRAL_REFERENCE_TRAITS,
     val marketingExpense: Double = 0.0,
     val researchExpense: Double = 0.0
 ) {
