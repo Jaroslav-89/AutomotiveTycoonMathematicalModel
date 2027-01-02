@@ -1,8 +1,25 @@
 # Project State
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
+
+## Current matched-quarter experiment — Draft PR #11
+
+- Current review branch: `feature/controlled-quarter-reference-fixture`; Draft PR #11: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/11.
+- Base: `feature/management-era-diagnostics` / Draft PR #6 at pinned SHA `fbab5fd0707ba4cb573ff11b1a3005f37b82be22`. Current code-tested SHA: `fff9a602f2168e93fd7304e4a73238a755e4dd13`. PR #11 remains OPEN/Draft, unmerged.
+- Extracted `MarketEconomy.offerAttractiveness` from the exact formula inside `SimulationEngine.calculateSegmentShares`; the production engine calls this helper. The calculation itself is unchanged.
+- Added test-only `MatchedQuarterReferenceAdapter` plus `MatchedQuarterReferenceAdapterTest`. It accepts explicit company/offer/brand/capacity/cash/market/order inputs and composes pinned `MarketEconomy`, `BrandEconomy` and `DirectorEconomy` pure stages. It bypasses forecasting/AI, macro evolution, random events, entry/exit and the production-runner orchestration; this is deliberately not `SimulationEngine.run()` or a production one-quarter API.
+- Controlled inputs: two MASS_MARKET / ECONOMY suppliers; price USD 17,600; quality 0.62; cost ratio 0.89; capacity 8,775; opening cash USD 250m / USD 180m; 3,000 buyers; average buyer budget USD 20,000; price elasticity 1.75; input index 1.0; demand multiplier 1.0; output 1,800 each; brand initialization from pinned equations; neutral director traits (0.5) for cost/overhead multipliers of 1.0.
+- Explicit test-only management-cost override: marketing and research expenses are set to zero to match the game's no-spend fixture. The full prototype runner instead applies recurring marketing costs (USD 750k + awareness × USD 850k) and research costs (player research level; AI base + forecast-accuracy component). This override is a known management/accounting difference, not a claim that the fixture duplicates default prototype AI/marketing behaviour.
+- CI #140 failed on the first adapter draft due to an unqualified default neutral-traits reference. Fixed in `b228b6ee375d74efe25ac99cd897bd9ca6223014`.
+- [CI #141 SUCCESS](https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53236363339) validated the adapter and existing test matrices on code SHA `b228b6...`: JVM tests, 25-year matrix, 100-year multi-volatility matrix, director-management matrix, debug APK and artifact upload.
+- [CI #144 SUCCESS](https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53236893458) tested stdout logging on code SHA `6cc886a6331526d5d0992f5aee17f370d6120023`. The job log includes the exact `REFERENCE_MATCHED_Q1` and company ledger lines.
+- [CI #146 SUCCESS](https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/actions/runs/53237394951) tested the strengthened exact Q1 assertions on current code SHA `fff9a602f2168e93fd7304e4a73238a755e4dd13`; all workflow steps completed, including JVM tests, all scenario matrices, Android debug APK and artifact upload.
+- Verification branches `feature/controlled-quarter-reference-fixture-ci` and `feature/controlled-quarter-reference-fixture-logs-ci` point to earlier already-validated commits and are not the PR review branch. The current review branch / PR #11 is `feature/controlled-quarter-reference-fixture`.
+
+The pinned original commit remains unchanged. The adapter is a deterministic reference-stage harness only; the full runner still has local mutable state and `years=1` still means four production quarters.
 
 ## Repository and branch structure
+
 
 Repository: Jaroslav-89/AutomotiveTycoonMathematicalModel
 
