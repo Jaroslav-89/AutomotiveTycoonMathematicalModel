@@ -1,8 +1,21 @@
 # Project State
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
+
+## Current matched-quarter experiment — Draft PR #11
+
+- Current branch: feature/controlled-quarter-reference-fixture, based on pinned source commit fbab5fd0707ba4cb573ff11b1a3005f37b82be22.
+- Draft PR #11: https://github.com/Jaroslav-89/AutomotiveTycoonMathematicalModel/pull/11; base feature/management-era-diagnostics / Draft PR #6; base SHA fbab5fd0707ba4cb573ff11b1a3005f37b82be22; head code SHA b228b6ee375d74efe25ac99cd897bd9ca6223014. No merge.
+- Extracted MarketEconomy.offerAttractiveness from the exact score formula in SimulationEngine.calculateSegmentShares; production engine now calls that helper.
+- Added test-only MatchedQuarterReferenceAdapter and MatchedQuarterReferenceAdapterTest. Adapter accepts explicit two-company Q1 fixture controls and composes pinned MarketEconomy, BrandEconomy and DirectorEconomy functions. It intentionally bypasses forecasting, AI policy, macro regime evolution and random events.
+- CI #140 failed on earlier adapter commit b7ec958e9ca8da5827431c52ffadc8d1580f6f58 due to an unqualified default neutral-traits reference. Fixed in b228b6ee375d74efe25ac99cd897bd9ca6223014.
+- CI #141 is running on code SHA b228b6ee375d74efe25ac99cd897bd9ca6223014. JVM unit tests, 25-year scenario matrix and 100-year multi-volatility matrix have completed successfully; director-management matrix and APK build are still in progress. Do not mark the full run passed before all job steps complete.
+- Verification branch feature/controlled-quarter-reference-fixture-ci points to the same code SHA b228b6ee375d74efe25ac99cd897bd9ca6223014, solely to trigger workflow checks. The review branch / PR #11 remains feature/controlled-quarter-reference-fixture.
+
+The adapter is a controlled reference-stage test harness, not a new public one-quarter production API and not direct execution of SimulationEngine.run() with externally injected state. The original pinned commit is unchanged.
 
 ## Repository and branch structure
+
 
 Repository: Jaroslav-89/AutomotiveTycoonMathematicalModel
 

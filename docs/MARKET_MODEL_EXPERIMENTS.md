@@ -576,3 +576,20 @@ Across the entire pooled sample, PREMIUM averages $7.13m operating profit per AI
 Pooled average preference weight is highest for ECONOMY in every decade because each run has a different seeded cycle phase and aggregation smooths these phase differences toward the underlying base preference shares. This is not a measurement of how many individual run-decades each segment leads. The next diagnostic should count preference and profitability leaders within each run/epoch, then stratify results by volatility and external cycle phases.
 
 Do not immediately tune PREMIUM coefficients from this pooled table. Investigate price, cost, refresh, brand and survivor-selection effects first; then use matched per-run comparisons and expanded seed sets.
+
+
+## Controlled reference Q1 fixture — Draft PR #11
+
+The pinned reference snapshot remains fbab5fd0707ba4cb573ff11b1a3005f37b82be22. Draft PR #11 creates an adapter branch directly from that commit and extracts the offer-score expression from SimulationEngine.calculateSegmentShares into MarketEconomy.offerAttractiveness. The production engine calls this helper unchanged, and the test adapter consumes it with the existing affordability, brand-initialization, learning and director-cost functions.
+
+The explicit Q1 fixture uses:
+- MASS_MARKET / ECONOMY for two companies (player plus one rival);
+- list price USD 17,600, quality 0.62, base production-cost ratio 0.89;
+- capacity 8,775 units per quarter, opening cash USD 250m / USD 180m;
+- 3,000 potential buyers, USD 20,000 average budget, elasticity 1.75;
+- input cost index 1.0, demand multiplier 1.0, explicit 1,800-unit production per company;
+- normalized initial brand values and neutral director traits (operational/financial discipline 0.5) so production/fixed-cost multipliers are 1.0.
+
+This is a deterministic test adapter around pinned pure stages. It does not claim that SimulationEngine.run(config) accepts these external inputs; the production runner remains stateful/local and years=1 still processes four quarters. The adapter's per-company integer truncation intentionally leaves one of the 2,095 buyers unallocated.
+
+CI #141 is in progress on adapter code SHA b228b6ee375d74efe25ac99cd897bd9ca6223014. JVM tests and the 25-year/100-year matrices have passed; management sensitivity and Android APK steps remain pending. A prior CI #140 failed on the initial default trait reference; this is fixed in b228b6e and CI #141 is testing the current SHA.

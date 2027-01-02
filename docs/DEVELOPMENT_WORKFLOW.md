@@ -64,3 +64,13 @@ The current CI checks a 25-year matrix (360 runs), a 100-year persistence matrix
 ## Stacked feature development
 
 When a substantial feature depends on an unmerged Draft PR, do not branch from an older dev and accidentally omit that work. Create a follow-on feature branch from the current feature PR head and open a stacked Draft PR targeting that feature branch. After the base PR is reviewed and merged into dev, retarget the stacked PR to dev and rerun checks. Do not merge either PR without explicit review/approval.
+
+
+## Matched reference quarter experiments
+
+- Pin the source snapshot and branch adapters from that exact commit; never move or rewrite the pinned reference SHA.
+- Extract pure formulas only when the production SimulationEngine can be switched to call the extracted helper unchanged. Add regression tests for the refactor.
+- A matched test adapter may compose real MarketEconomy, BrandEconomy and DirectorEconomy functions with explicit exogenous inputs and company orders. Label it test-only and list which orchestration rules are reproduced; do not describe it as SimulationEngine.run() or as a production quarter API.
+- Keep the adapter inputs explicit: segment, buyers, budget, elasticity, offer prices/quality/brand/age, capacities, cash, production orders, input-cost index, demand multiplier and director traits.
+- Keep forecast/AI, macro/random processes, company entry and black-swan events outside the first controlled Q1. They need separate scenarios once the common one-quarter ledger is reconciled.
+- Before marking a Draft PR validated, inspect the complete CI workflow and actual job logs. A completed JVM test step does not mean the later scenario matrices and APK build passed.

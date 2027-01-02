@@ -227,3 +227,10 @@ The director matrix has 252 summary cells (6 strategy profiles Ã— 7 archetypes Ã
 Initial results show bankruptcies in every strategic profile when aggregated across director archetypes, while several profiles survive under disciplined/turnaround management. Some director profiles are very extreme in this sample (RECKLESS_PROMOTER 72/72 bankrupt; FINANCIAL_STEWARD and TURNAROUND_SPECIALIST 0/72). The sample is too small to treat these rates as calibrated probabilities. Long-run preference rotation test (70 years, seed 90817) confirms that each of the five segments becomes the top preference at least once.
 
 The model is not yet a full management game: player director is selected at simulation start, CEO succession is not present, and player strategic pivots/manual operating decisions remain future work. The current director vector is a deterministic management policy affecting observable decisions, not direct cash grants or bankruptcy odds.
+
+
+## Controlled reference-stage fixture adapter
+
+The matched-quarter experiment keeps the full SimulationEngine encapsulated. The production offer-score equation has been extracted to MarketEconomy.offerAttractiveness and the existing calculateSegmentShares path calls that helper. This is a pure formula extraction with no state ownership change.
+
+MatchedQuarterReferenceAdapter lives under simulation-core test sources. It consumes explicit company/market/order snapshots and composes the production MarketEconomy, BrandEconomy and DirectorEconomy pure functions to produce a controlled single-quarter reference ledger. It intentionally does not reuse SimulationEngine's private local mutable world, forecast sequence, random consumption or entry/exit handling. Treat it as a source-backed pure-stage adapter for matched testing only, not as the production quarter engine or a serializable SimulationEngine transition API.
