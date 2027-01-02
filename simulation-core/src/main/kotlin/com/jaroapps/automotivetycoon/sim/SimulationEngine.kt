@@ -881,19 +881,15 @@ class SimulationEngine {
                 emptyMap()
             } else {
                 val scores = suppliers.associateWith { company ->
-                    val experienceYears = company.specializationExperienceYears.getValue(segment)
-                    val maturity = MarketEconomy.specializationMaturity(experienceYears)
-                    val priceFit = (segment.referencePrice / company.price).coerceIn(0.42, 1.75)
-                    val qualityFit = 0.68 +
-                        MarketEconomy.effectiveQuality(company.quality, experienceYears) * 0.58
-                    val brandFit = BrandEconomy.appealMultiplier(company.brand, segment)
-                    val ageFit = MarketEconomy.modelAgeAppealMultiplier(
-                        segment,
-                        company.modelAgeQuarters
+                    MarketEconomy.offerAttractiveness(
+                        segment = segment,
+                        price = company.price,
+                        baseQuality = company.quality,
+                        brand = company.brand,
+                        modelAgeQuarters = company.modelAgeQuarters,
+                        specializationExperienceYears =
+                            company.specializationExperienceYears.getValue(segment)
                     )
-                    val specialistFit = 1.0 + maturity * 0.12
-                    (priceFit * qualityFit * brandFit * ageFit * specialistFit)
-                        .coerceAtLeast(0.015)
                 }
                 val total = scores.values.sum().coerceAtLeast(0.0001)
                 scores.mapKeys { it.key.id }.mapValues { it.value / total }

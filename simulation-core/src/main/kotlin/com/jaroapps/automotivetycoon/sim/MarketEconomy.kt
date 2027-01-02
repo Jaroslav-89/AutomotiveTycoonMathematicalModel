@@ -33,6 +33,32 @@ internal object MarketEconomy {
     }
 
 
+
+    /**
+     * Reference offer score used by the quarter engine.
+     *
+     * Extracted from SimulationEngine.calculateSegmentShares so a controlled
+     * test adapter can exercise the exact production formula with explicit
+     * offer inputs without constructing the engine's private mutable world.
+     */
+    fun offerAttractiveness(
+        segment: MarketSegment,
+        price: Double,
+        baseQuality: Double,
+        brand: BrandState,
+        modelAgeQuarters: Int,
+        specializationExperienceYears: Double
+    ): Double {
+        val maturity = specializationMaturity(specializationExperienceYears)
+        val priceFit = (segment.referencePrice / price).coerceIn(0.42, 1.75)
+        val qualityFit = 0.68 + effectiveQuality(baseQuality, specializationExperienceYears) * 0.58
+        val brandFit = BrandEconomy.appealMultiplier(brand, segment)
+        val ageFit = modelAgeAppealMultiplier(segment, modelAgeQuarters)
+        val specialistFit = 1.0 + maturity * 0.12
+        return (priceFit * qualityFit * brandFit * ageFit * specialistFit)
+            .coerceAtLeast(0.015)
+    }
+
     /**
      * Moves segment preference with household purchasing power. Value segments
      * gain relative weight in downturns; discretionary premium/sport segments
